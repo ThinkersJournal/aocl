@@ -299,6 +299,11 @@ impl Stream {
     }
 
     /// The raw stream pointer, for calls into `aocl-openrng-sys` that this crate does not wrap.
+    ///
+    /// The pointer is owned by this `Stream`: it is valid only while `self` is alive and borrowed, and the caller must not delete, free or
+    /// otherwise invalidate it (for example by passing it to `vslDeleteStream`): `Drop` deletes it, so doing so is a double free. Calling the
+    /// library through it is the caller's `unsafe` obligation; this crate serialises its own calls with a process-wide lock that a call made through the raw pointer does not
+    /// hold.
     pub fn as_raw(&mut self) -> sys::VSLStreamStatePtr {
         self.ptr
     }
