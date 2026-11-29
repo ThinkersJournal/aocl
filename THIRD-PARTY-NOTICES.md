@@ -148,4 +148,14 @@ AOCL libraries and headers, Intel oneAPI runtimes (`libiomp5md.dll` and friends)
 (`libomp140`), and MPI. They are installed by the user, who accepts their licences; the crates only link to them.
 CI actions are referenced by pinned commit, not copied.
 
+## 6. Optional dependency: `bzip2` 0.6.1 and `libbz2-rs-sys` 0.2.7 (feature `bzip2-pure` of `aocl-compression`)
+
+Nothing is vendored: Cargo fetches both from crates.io when the feature is enabled, and each `.crate` carries its own licence text.
+`bzip2` (MIT OR Apache-2.0) is the Rust API. `libbz2-rs-sys` (licence `bzip2-1.0.6`) is "a derived work based on bzip2 and libbzip2",
+(c) 1996-2021 Julian R Seward, (c) 2019-2020 Federico Mena Quintero, (c) 2021 Micah Snyder, and (c) 2024-2025 Trifecta Tech Foundation
+and contributors for the Rust translation (read from its `LICENSE`, 2026-11-29). Its conditions (source redistribution keeps the notice,
+the origin is not misrepresented, altered versions are marked, no endorsement use of the author's name) bind whoever redistributes it;
+this repository redistributes none of its source. A binary built with the feature should reproduce that notice: `cargo about` or the
+crate's own `LICENSE` serves. Credit for the algorithm and the file format: Julian Seward, bzip2.
+
 — lane: aocl

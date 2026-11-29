@@ -93,14 +93,42 @@ pub fn compress(codec: Codec, src: &[u8], level: u32) -> Result<Vec<u8>> {
 }
 
 /// Decompress `src` into a buffer of at least `dst_len` bytes.
+///
+/// [`Codec::Bzip2`] is refused unless the `bzip2-pure` feature is enabled (AOCL's own bzip2 decoder faults on some corrupt streams); with the
+/// feature it is decoded by a pure-Rust decoder, and `dst_len` is an upper bound on the output (a longer result is an error, not a truncation).
 pub fn decompress(codec: Codec, src: &[u8], dst_len: usize) -> Result<Vec<u8>> {
     if matches!(codec, Codec::Bzip2) {
+        #[cfg(feature = "bzip2-pure")]
+        return decompress_bzip2_pure(src, dst_len);
+        #[cfg(not(feature = "bzip2-pure"))]
         return Err(Error::InvalidArgument(
-            "unsupported: AOCL's bzip2 decoder faults on some corrupt streams (a crafted stream crashes the process with an access violation inside the decoder; memory corruption is not excluded): use `decompress_bzip2_trusted` (unsafe) on a stream from a trusted source"
+            "unsupported: AOCL's bzip2 decoder faults on some corrupt streams (a crafted stream crashes the process with an access violation inside the decoder; memory corruption is not excluded): enable the `bzip2-pure` feature, or use `decompress_bzip2_trusted` (unsafe) on a stream from a trusted source"
                 .into(),
         ));
     }
     decompress_impl(codec, src, dst_len)
+}
+
+#[cfg(feature = "bzip2-pure")]
+fn decompress_bzip2_pure(src: &[u8], dst_len: usize) -> Result<Vec<u8>> {
+    use bzip2::{Decompress, Status};
+    let mut out = vec![0u8; dst_len];
+    let mut d = Decompress::new(false);
+    match d.decompress(src, &mut out) {
+        Ok(Status::StreamEnd) => {
+            out.truncate(d.total_out() as usize);
+            Ok(out)
+        }
+        Ok(_) if d.total_out() as usize >= dst_len => Err(Error::InvalidArgument(format!(
+            "bzip2: the decoded stream is longer than dst_len ({dst_len})"
+        ))),
+        Ok(_) => Err(Error::InvalidArgument(
+            "bzip2: the stream ends before its end marker (truncated input)".into(),
+        )),
+        Err(e) => Err(Error::InvalidArgument(format!(
+            "bzip2: corrupt stream ({e})"
+        ))),
+    }
 }
 
 /// Decompress a bzip2 stream with AOCL's decoder.

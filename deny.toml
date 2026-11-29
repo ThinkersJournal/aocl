@@ -19,6 +19,12 @@ allow = [
     "CC0-1.0",
 ]
 
+# libbz2-rs-sys (optional dependency of aocl-compression, feature bzip2-pure) is a port of bzip2 1.0.6 under the bzip2-1.0.6 licence
+# (BSD-style, notice must be kept: THIRD-PARTY-NOTICES.md section 6). Allowed for that crate only.
+exceptions = [
+    { allow = ["bzip2-1.0.6"], crate = "libbz2-rs-sys" },
+]
+
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"
