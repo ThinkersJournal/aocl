@@ -1,7 +1,10 @@
 //! Run on both Windows builds (60/60 resolve, MEASUREMENT.md): compiled only when OPENRNG_LIB_DIR points at a built AOCL-OpenRNG (cfg `openrng_linked`).
 //! Taking the address of every declared function forces each symbol to resolve.
 #![cfg(openrng_linked)]
-#![allow(warnings)]
+#![allow(
+    warnings,
+    reason = "takes the address of every declared function to force the symbol to resolve; the values are unused by design"
+)]
 use aocl_openrng_sys::*;
 
 #[test]

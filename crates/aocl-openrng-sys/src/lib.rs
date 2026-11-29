@@ -13,7 +13,11 @@
 //! PHILOX4X32X10 outputs recorded. **The `ilp64` feature must match the library build** (a mismatch is silent; see
 //! `build.rs`). Not measured: Linux, other compilers, OpenRNG's own tests, bit-reproducibility vs oneMKL.
 
-#![allow(non_camel_case_types, non_snake_case)]
+#![allow(
+    non_camel_case_types,
+    non_snake_case,
+    reason = "declarations keep the C header's names (openrng_int_t, VSLStreamStatePtr, vslNewStream, ...) so they can be diffed against it"
+)]
 
 /// Header: `typedef int32_t openrng_int_t;` (or `long long` under `OPENRNG_ILP64` / `INTEGER64`).
 #[cfg(not(feature = "ilp64"))]
