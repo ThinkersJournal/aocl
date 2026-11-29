@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (docs only; pm-assist allocates; no code change)
+## 0.6.3 - 2026-11-27 (PM-allocated; docs only: the safe-API audit docs after the fixes shipped: AFFECTED-VERSIONS.md says 'fixed in' only for versions measured on the published .crate; the crate READMEs (aocl-blas, -compression, -crypto, -data-analytics, -fft, -lapack, -rng, -scalapack, -sparse) correct the pending-fix lines (a README ships in the crate: a published-artifact change: the next patch carries it); no code change; yank/GHSA are CireSnave's (board 526 B / 527 / 528))
 
 - **Safe-API audit docs, after the fixes shipped: `docs/safe-api-audit/AFFECTED-VERSIONS.md` now says "fixed in" only for versions measured on the published `.crate` (`aocl-sparse` `blkcsrmv_f64` 0.6.2 with 0.6.1 as the same-run control; `aocl-data-analytics` `Datastore::extract_f64` 0.5.2 to 0.6.2), and the `aocl-sparse` README says `blkcsrmv_f64` is fixed in 0.6.2 and that 0.6.1 and every earlier version are yanked (that README ships in the crate, so the corrected text reaches users with the next patch; the `.crate` carries no CHANGELOG). The crate READMEs no longer carry a dated yank snapshot: crates.io is the authority for which versions are yanked.** Docs only; no code change.
 
