@@ -13,6 +13,7 @@ members = [
     "crates/aocl-math-sys",
     "crates/aocl-sparse-sys",
     "crates/aocl-rng-sys",
+    "crates/aocl-openrng-sys",
     "crates/aocl-securerng-sys",
     "crates/aocl-utils-sys",
     "crates/aocl-compression-sys",
@@ -40,7 +41,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.2.37"
+version = "0.6.6"
 edition = "2021"
 rust-version = "1.81"
 license = "MIT OR Apache-2.0"
@@ -48,6 +49,5 @@ repository = "https://github.com/ThinkersJournal/aocl"
 authors = ["Eric Evans <ciresnave@gmail.com>"]
 
 [workspace.dependencies]
-libc = "0.2"
 thiserror = "2"
 bindgen = "0.73"
