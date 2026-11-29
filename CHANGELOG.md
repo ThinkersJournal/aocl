@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.5 - 2026-11-29 (PM-allocated; CI only: aocl-scalapack tests/guard_lengths.rs builds on non-Windows targets; no library change)
 
 - **FIX (CI only): `aocl-scalapack` `tests/guard_lengths.rs` had no `main` on non-Windows targets, so the portfolio check's coderipper sweep failed to build the crate on Linux (`error[E0601]: main function not found in crate guard_lengths`; ERR-012 and RDB-014 "failed to run") on every PR since #76, and on `main` at 336deb6** (version: pm-assist to allocate; tests only, no library code). The file is `harness = false` and `#![cfg(windows)]`, which left an empty crate with no entry point on Linux. The Windows code now sits in `mod imp` behind `#[cfg(windows)]`, with a `main` on every target (a no-op off Windows). Measured: `DOCS_RS=1 cargo check -p aocl-scalapack --test guard_lengths --target x86_64-unknown-linux-gnu` FAILS with E0601 before and passes after (the control: same command, same tree, only the file differs); clippy `-D warnings` clean on Windows and on that target. Windows run of the cases not repeated here (the file's logic is unchanged; it is moved into a module).
 
