@@ -157,7 +157,7 @@ dependencies = [
 
 [[package]]
 name = "aocl-openrng-sys"
-version = "0.2.19"
+version = "0.6.5"
 
 [[package]]
 name = "aocl-rng"
