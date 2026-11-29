@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (docs/evidence only; pm-assist allocates; no code change)
+
+- **AOCL-OpenRNG 6.0.0 measurement record** (`docs/cleanroom/openrng/MEASUREMENT.md`, `measurement-raw/`, `measurement-harness/`): both Windows x64 builds of `amd/openrng` at 5c05f2ee run by the PM session on CireSnave's "524: A" through this lane's harness: 60/60 declared functions link (negative control fails to link), `openrng_int_t` is 4 bytes (LP64 build) / 8 bytes (ILP64 build), PHILOX4X32X10 outputs recorded and identical across the builds, seed 0 equals an independent Philox4x32-10 (Random123 vector and the PM's own computation). Not measured: Linux, OpenRNG's own tests, oneMKL reproducibility. Companion to the `aocl-openrng-sys` skeleton PR (#34).
+
 ## 0.6.6 - 2026-11-29 (PM-allocated; additive: new aocl-openrng-sys crate (skeleton, publish = false, NOT for publish); provenance read by pm-kernels at the pinned header)
 
 - `aocl-openrng-sys` carries no crate-wide `dead_code` allow (same rule as the other `-sys` crates since #54: it blinds CodeRipper MOD-011's own control). `cargo check` has 0 warnings with and without OPENRNG_LIB_DIR; Windows measured, Linux unmeasured.
@@ -162,10 +166,6 @@
 ## 0.2.30 - 2026-11-27 (PM-allocated; wrapper NOTICE files for all 10 wrappers including sparse; patch on 0.2.x, docs and package files)
 
 - **Wrapper crates now ship a NOTICE** that points at their `-sys` crate's provenance statement: `aocl-blas`, `aocl-lapack`, `aocl-fft`, `aocl-utils`, `aocl-compression`, `aocl-sparse`, `aocl-crypto`, `aocl-data-analytics`, `aocl-rng`, `aocl-securerng` (`aocl-math` already did; `aocl-scalapack` has no `-sys` NOTICE to point at). `tools/check-package-files.py` now also requires a NOTICE in a wrapper whose `-sys` dependency has one (wrappers inherit the duty), not only when its README mentions provenance. Read from the latest published `.crate` files before this change: only `aocl-math` shipped a NOTICE; `aocl-fft`'s README mentions provenance without shipping one.
-
-## Unreleased (docs/evidence only, patch on 0.2.x; pm-assist allocates; no code change)
-
-- **AOCL-OpenRNG 6.0.0 measurement record** (`docs/cleanroom/openrng/MEASUREMENT.md`, `measurement-raw/`, `measurement-harness/`): both Windows x64 builds of `amd/openrng` at 5c05f2ee run by the PM session on CireSnave's "524: A" through this lane's harness: 60/60 declared functions link (negative control fails to link), `openrng_int_t` is 4 bytes (LP64 build) / 8 bytes (ILP64 build), PHILOX4X32X10 outputs recorded and identical across the builds, seed 0 equals an independent Philox4x32-10 (Random123 vector and the PM's own computation). Not measured: Linux, OpenRNG's own tests, oneMKL reproducibility. Companion to the `aocl-openrng-sys` skeleton PR (#34).
 
 ## 0.2.27 - 2026-11-27 (PM-allocated; aocl-rng-sys link-and-call test for the user-generator entry points in the measured-safe shape (LP64 and ILP64, D and S pass, guard asserted, wrong-value control fails) with the NOTICE commit; patch on 0.2.x, tests and docs)
 
