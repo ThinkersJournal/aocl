@@ -2297,14 +2297,24 @@ impl IntsOut {
     /// Copy the first `n` results into `out`, failing if a value does not fit in `i32`.
     fn write_back(&self, out: &mut [i32], n: usize) -> Result<()> {
         for (o, &v) in out.iter_mut().zip(self.buf.iter()).take(n) {
-            *o = i32::try_from(v).map_err(|_| {
-                Error::InvalidArgument(format!(
-                    "the library returned {v}, which does not fit in i32"
-                ))
-            })?;
+            *o = narrow_da_int(v)?;
         }
         Ok(())
     }
+}
+
+/// Narrow a library `da_int` to `i32`, failing if it does not fit.
+///
+/// `da_int` is `i32` under LP64 (the conversion is then the identity) and
+/// `i64` under the `ilp64` feature (the conversion can fail), so the lint that
+/// fires on the LP64 build is a false positive for the crate as a whole.
+#[allow(clippy::useless_conversion)]
+fn narrow_da_int(v: sys::da_int) -> Result<i32> {
+    i32::try_from(v).map_err(|_| {
+        Error::InvalidArgument(format!(
+            "the library returned {v}, which does not fit in i32"
+        ))
+    })
 }
 
 /// k-nearest-neighbours classifier.
@@ -2966,7 +2976,7 @@ impl Dbscan {
         };
         check_status("data-analytics", status)?;
         out.truncate(dim as usize);
-        Ok(out.into_iter().map(|v| v as i32).collect())
+        out.into_iter().map(narrow_da_int).collect()
     }
 
     /// Indices of the core samples (length = `n_core_samples()`).
@@ -2987,7 +2997,7 @@ impl Dbscan {
         };
         check_status("data-analytics", status)?;
         out.truncate(dim as usize);
-        Ok(out.into_iter().map(|v| v as i32).collect())
+        out.into_iter().map(narrow_da_int).collect()
     }
 }
 

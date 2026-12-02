@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.9 - 2026-12-02 (allocated by the gate; fix: aocl-data-analytics narrows `da_int` to `i32` with a range check)
+
+- `aocl-data-analytics`: two result conversions from `da_int` to `i32` were `as` casts and are now a checked narrowing: under the `ilp64` feature an out-of-range value returns `InvalidArgument` instead of wrapping (identity under LP64). No public item added or removed.
+
 ## 0.6.8 - 2026-12-02 (allocated by the gate; additive: new crate aocl-openrng, publish = false, NOT for publish)
 
 - **`aocl-openrng` (new, `publish = false`, stacked on #34): safe wrapper for AOCL-OpenRNG** (ROADMAP row 18): `Stream`, 10 generators, uniform bits, 12 continuous distributions (f64 and f32), 9 integer distributions, multivariate Gaussian, multinomial, leapfrog, skip-ahead, save/restore. Output length is the library's `n` (checked cast to `openrng_int_t`); the Gaussian-MV, multinomial and Poisson-V array shapes are checked in Rust; state loading from arbitrary bytes or files and the `n`-parameter initialisers are `unsafe` until the PM-run guard-page tests (`docs/cleanroom/openrng/WRAPPER-HANDOFF.md`) say otherwise. 7 pure-Rust unit tests pass on Windows (incl. `Stream` is `!Send`/`!Sync`); every library call holds one process-wide lock until thread-safety is measured; `copy_state_from` refuses different generators; Sobol/Niederr need a dimension (`from_params`, `unsafe`); the library tests have NOT been run by the lane (PM-built DLLs). Linux unmeasured. Size: about 900 lines of Rust plus tests (version: pm-assist to allocate).
