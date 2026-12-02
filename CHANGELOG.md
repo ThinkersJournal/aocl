@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.7 - 2026-12-02 (docs/evidence only; no code change; version allocated by the gate)
+
+- **AOCL-OpenRNG 6.0.0 measurement record** (`docs/cleanroom/openrng/MEASUREMENT.md`, `measurement-raw/`, `measurement-harness/`): both Windows x64 builds of `amd/openrng` at 5c05f2ee run by the PM session on CireSnave's "524: A" through this lane's harness: 60/60 declared functions link (negative control fails to link; the raw files show `test result: ok` for the link-all test, not the count itself: the count is the PM session's statement, and a printed count is a follow-up), `openrng_int_t` is 4 bytes (LP64 build) / 8 bytes (ILP64 build), PHILOX4X32X10 outputs recorded and identical across the builds, seed 0 equals an independent Philox4x32-10 (Random123 vector and the PM's own computation). Not measured: Linux, OpenRNG's own tests, oneMKL reproducibility. Companion to the `aocl-openrng-sys` skeleton PR (#34).
+
 ## 0.6.6 - 2026-11-29 (PM-allocated; additive: new aocl-openrng-sys crate (skeleton, publish = false, NOT for publish); provenance read by pm-kernels at the pinned header)
 
 - `aocl-openrng-sys` carries no crate-wide `dead_code` allow (same rule as the other `-sys` crates since #54: it blinds CodeRipper MOD-011's own control). `cargo check` has 0 warnings with and without OPENRNG_LIB_DIR; Windows measured, Linux unmeasured.
