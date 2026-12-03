@@ -4,6 +4,10 @@
 
 - **`aocl-lapack` tests: f32 / Complex32 copy of the hand-written `rest_lengths` guard-page harness (band solvers, direct `geev`, `gesvdx`, `orgbr` / `ungbr`): 44 passed, 0 failed (34 short-buffer cases, 10 controls; Windows, AOCL; Linux unmeasured; tests only; version: pm-assist to allocate).** `slasrt` / `dlasrt` take the length from the slice itself, so they have no short-buffer case.
 
+## 0.6.10 - 2026-12-03 (allocated by the gate; tests and a generator option only, no library change)
+
+- **`aocl-blas` tests: the trait methods with explicit layout / leading dimension / increment, f32 and Complex32 copies, measured clean by the same guard-page harness as f64 / Complex64 (259 tests, 0 faults; tests only; version: pm-assist to allocate).** `tools/gen-blas-trait-harness.py` takes a second argument `f32` and emits `crates/aocl-blas/tests/trait_lengths_f32.rs`: same 39 specs, both layouts, strided vectors (`inc` 2) and padded leading dimensions; each short case passes one buffer one element short at the end of a committed page before a PAGE_NOACCESS page. Measured (Windows, AOCL 6.0.68; Linux unmeasured): `cargo test -p aocl-blas --test trait_lengths_f32` 259 passed, 0 failed, in ONE process (a fault would have killed it), and the regenerated f64 file differs from the committed one only by rustfmt layout (positive control for the generator; `trait_lengths` 259 pass in the same environment). clippy `-D warnings` and fmt clean. Still NOT measured: pack/compute flag combinations other than (NoTrans, Packed). Tests and a generator option only; no library code changed.
+
 ## 0.6.9 - 2026-12-02 (allocated by the gate; fix: aocl-data-analytics narrows `da_int` to `i32` with a range check)
 
 - `aocl-data-analytics`: two result conversions from `da_int` to `i32` were `as` casts and are now a checked narrowing: under the `ilp64` feature an out-of-range value returns `InvalidArgument` instead of wrapping (identity under LP64). No public item added or removed.
