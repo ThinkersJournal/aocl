@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.11 - 2026-12-03 (allocated by the gate; fix: aocl-crypto Cmac applies the requested AesKeyLen)
+
+- `aocl-crypto`: Cmac now applies the requested AesKeyLen. A key whose length does not match returns InvalidArgument.
+
 ## 0.6.10 - 2026-12-03 (allocated by the gate; tests and a generator option only, no library change)
 
 - **`aocl-blas` tests: the trait methods with explicit layout / leading dimension / increment, f32 and Complex32 copies, measured clean by the same guard-page harness as f64 / Complex64 (259 tests, 0 faults; tests only; version: pm-assist to allocate).** `tools/gen-blas-trait-harness.py` takes a second argument `f32` and emits `crates/aocl-blas/tests/trait_lengths_f32.rs`: same 39 specs, both layouts, strided vectors (`inc` 2) and padded leading dimensions; each short case passes one buffer one element short at the end of a committed page before a PAGE_NOACCESS page. Measured (Windows, AOCL 6.0.68; Linux unmeasured): `cargo test -p aocl-blas --test trait_lengths_f32` 259 passed, 0 failed, in ONE process (a fault would have killed it), and the regenerated f64 file differs from the committed one only by rustfmt layout (positive control for the generator; `trait_lengths` 259 pass in the same environment). clippy `-D warnings` and fmt clean. Still NOT measured: pack/compute flag combinations other than (NoTrans, Packed). Tests and a generator option only; no library code changed.

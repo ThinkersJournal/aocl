@@ -81,6 +81,20 @@ impl Mac {
     /// - CMAC: 16/24/32 bytes matching `AesKeyLen`.
     /// - Poly1305: exactly 32 bytes.
     pub fn new(kind: MacKind, key: &[u8]) -> Result<Self> {
+        // Honour the key length selected by `MacKind::Cmac`.
+        if let MacKind::Cmac(k) = kind {
+            let need = match k {
+                AesKeyLen::Bits128 => 16,
+                AesKeyLen::Bits192 => 24,
+                AesKeyLen::Bits256 => 32,
+            };
+            if key.len() != need {
+                return Err(Error::InvalidArgument(format!(
+                    "CMAC {k:?}: key is {} bytes, {need} are needed",
+                    key.len()
+                )));
+            }
+        }
         let context_size = unsafe { sys::alcp_mac_context_size() } as usize;
         if context_size == 0 {
             return Err(Error::AllocationFailed("crypto"));
