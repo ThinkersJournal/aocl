@@ -12,12 +12,15 @@ categories = ["api-bindings", "compression"]
 keywords = ["aocl", "amd", "lz4", "zstd", "compression"]
 
 [dependencies]
-aocl-compression-sys = { version = "0.2", path = "../aocl-compression-sys" }
-aocl-error = { version = "0.2", path = "../aocl-error" }
+aocl-compression-sys = { version = "0.6", path = "../aocl-compression-sys" }
+aocl-error = { version = "0.6", path = "../aocl-error" }
+# Optional pure-Rust bzip2 decoder (default backend libbz2-rs-sys); see docs/bzip2-pure-design.md
+bzip2 = { version = "0.6", optional = true }
 
 [features]
 default = []
 static-link = ["aocl-compression-sys/static-link"]
+bzip2-pure = ["dep:bzip2"]
 
 [package.metadata.docs.rs]
 default-target = "x86_64-unknown-linux-gnu"

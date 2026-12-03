@@ -1086,6 +1086,7 @@ pub fn axpyi<T: ComplexScalar>(
             indx.len()
         )));
     }
+    crate::check_index_vector("axpyi", indx.len(), indx, y.len())?;
     T::axpyi(alpha, x, indx, y)
 }
 
@@ -1098,6 +1099,7 @@ pub fn gthr<T: ComplexScalar>(y: &[T], indx: &[sys::aoclsparse_int], x: &mut [T]
             indx.len()
         )));
     }
+    crate::check_index_vector("gthr", indx.len(), indx, y.len())?;
     T::gthr(y, indx, x)
 }
 
@@ -1110,6 +1112,7 @@ pub fn sctr<T: ComplexScalar>(x: &[T], indx: &[sys::aoclsparse_int], y: &mut [T]
             indx.len()
         )));
     }
+    crate::check_index_vector("sctr", indx.len(), indx, y.len())?;
     T::sctr(x, indx, y)
 }
 
@@ -1172,6 +1175,9 @@ pub fn csrmm<T: ComplexScalar>(
     c: &mut [T],
     ldc: usize,
 ) -> Result<()> {
+    let (ar, ac) = crate::opdims(op, a.m, a.n);
+    crate::check_dense("csrmm", "B", order, ac, n, ldb, b.len())?;
+    crate::check_dense("csrmm", "C", order, ar, n, ldc, c.len())?;
     T::csrmm(op, alpha, a.as_raw(), descr, order, b, n, ldb, beta, c, ldc)
 }
 
@@ -1185,6 +1191,8 @@ pub fn spmmd<T: ComplexScalar>(
     c: &mut [T],
     ldc: usize,
 ) -> Result<()> {
+    let (ar, _) = crate::opdims(op, a.m, a.n);
+    crate::check_dense("spmmd", "C", layout, ar, b.n, ldc, c.len())?;
     T::spmmd(op, a.as_raw(), b.as_raw(), layout, c, ldc)
 }
 
@@ -1203,6 +1211,9 @@ pub fn sp2md<T: ComplexScalar>(
     layout: Order,
     ldc: usize,
 ) -> Result<()> {
+    let (ar, _) = crate::opdims(op_a, a.m, a.n);
+    let (_, bc) = crate::opdims(op_b, b.m, b.n);
+    crate::check_dense("sp2md", "C", layout, ar, bc, ldc, c.len())?;
     T::sp2md(
         op_a,
         descr_a,
@@ -1365,6 +1376,8 @@ pub fn symgs_c64(
     b: &[Complex64],
     x: &mut [Complex64],
 ) -> Result<()> {
+    crate::check_len("symgs_c64", "b", b.len(), a.m)?;
+    crate::check_len("symgs_c64", "x", x.len(), a.n)?;
     let alpha_raw = sys::aoclsparse_double_complex_ {
         real: alpha.re,
         imag: alpha.im,
@@ -1391,6 +1404,8 @@ pub fn symgs_c32(
     b: &[Complex32],
     x: &mut [Complex32],
 ) -> Result<()> {
+    crate::check_len("symgs_c32", "b", b.len(), a.m)?;
+    crate::check_len("symgs_c32", "x", x.len(), a.n)?;
     let alpha_raw = sys::aoclsparse_float_complex {
         real: alpha.re,
         imag: alpha.im,
@@ -1418,6 +1433,9 @@ pub fn symgs_mv_c64(
     x: &mut [Complex64],
     y: &mut [Complex64],
 ) -> Result<()> {
+    crate::check_len("symgs_mv_c64", "b", b.len(), a.m)?;
+    crate::check_len("symgs_mv_c64", "x", x.len(), a.n)?;
+    crate::check_len("symgs_mv_c64", "y", y.len(), a.m)?;
     let alpha_raw = sys::aoclsparse_double_complex_ {
         real: alpha.re,
         imag: alpha.im,
@@ -1446,6 +1464,9 @@ pub fn symgs_mv_c32(
     x: &mut [Complex32],
     y: &mut [Complex32],
 ) -> Result<()> {
+    crate::check_len("symgs_mv_c32", "b", b.len(), a.m)?;
+    crate::check_len("symgs_mv_c32", "x", x.len(), a.n)?;
+    crate::check_len("symgs_mv_c32", "y", y.len(), a.m)?;
     let alpha_raw = sys::aoclsparse_float_complex {
         real: alpha.re,
         imag: alpha.im,
@@ -1553,6 +1574,8 @@ pub fn trsm_c64(
     x: &mut [Complex64],
     ldx: usize,
 ) -> Result<()> {
+    crate::check_dense("trsm", "B", Order::RowMajor, a.m, n_rhs, ldb, b.len())?;
+    crate::check_dense("trsm", "X", Order::RowMajor, a.m, n_rhs, ldx, x.len())?;
     let alpha_raw = sys::aoclsparse_double_complex_ {
         real: alpha.re,
         imag: alpha.im,
@@ -1586,6 +1609,8 @@ pub fn trsm_c32(
     x: &mut [Complex32],
     ldx: usize,
 ) -> Result<()> {
+    crate::check_dense("trsm", "B", Order::RowMajor, a.m, n_rhs, ldb, b.len())?;
+    crate::check_dense("trsm", "X", Order::RowMajor, a.m, n_rhs, ldx, x.len())?;
     let alpha_raw = sys::aoclsparse_float_complex {
         real: alpha.re,
         imag: alpha.im,
@@ -1620,6 +1645,9 @@ pub fn dotmv_c64(
     y: &mut [Complex64],
     d: &mut Complex64,
 ) -> Result<()> {
+    let (xl, yl) = crate::mv_lens(op, a.m, a.n);
+    crate::check_len("dotmv_c64", "x", x.len(), xl)?;
+    crate::check_len("dotmv_c64", "y", y.len(), yl)?;
     let alpha_raw = sys::aoclsparse_double_complex_ {
         real: alpha.re,
         imag: alpha.im,
@@ -1654,6 +1682,9 @@ pub fn dotmv_c32(
     y: &mut [Complex32],
     d: &mut Complex32,
 ) -> Result<()> {
+    let (xl, yl) = crate::mv_lens(op, a.m, a.n);
+    crate::check_len("dotmv_c32", "x", x.len(), xl)?;
+    crate::check_len("dotmv_c32", "y", y.len(), yl)?;
     let alpha_raw = sys::aoclsparse_float_complex {
         real: alpha.re,
         imag: alpha.im,
@@ -1683,6 +1714,7 @@ pub fn dotui_c64(
     indx: &[sys::aoclsparse_int],
     y: &[Complex64],
 ) -> Result<Complex64> {
+    crate::check_index_vector("dotui_c64", x.len(), indx, y.len())?;
     let mut out = Complex64::new(0.0, 0.0);
     let status = unsafe {
         sys::aoclsparse_zdotui(
@@ -1702,6 +1734,7 @@ pub fn dotui_c32(
     indx: &[sys::aoclsparse_int],
     y: &[Complex32],
 ) -> Result<Complex32> {
+    crate::check_index_vector("dotui_c32", x.len(), indx, y.len())?;
     let mut out = Complex32::new(0.0, 0.0);
     let status = unsafe {
         sys::aoclsparse_cdotui(
@@ -1722,6 +1755,7 @@ pub fn dotci_c64(
     indx: &[sys::aoclsparse_int],
     y: &[Complex64],
 ) -> Result<Complex64> {
+    crate::check_index_vector("dotci_c64", x.len(), indx, y.len())?;
     let mut out = Complex64::new(0.0, 0.0);
     let status = unsafe {
         sys::aoclsparse_zdotci(
@@ -1741,6 +1775,7 @@ pub fn dotci_c32(
     indx: &[sys::aoclsparse_int],
     y: &[Complex32],
 ) -> Result<Complex32> {
+    crate::check_index_vector("dotci_c32", x.len(), indx, y.len())?;
     let mut out = Complex32::new(0.0, 0.0);
     let status = unsafe {
         sys::aoclsparse_cdotci(
@@ -1759,6 +1794,7 @@ pub fn dotci_c32(
 
 /// `Complex64` strided sparse gather. See real `gthrs_f64`.
 pub fn gthrs_c64(y: &[Complex64], x: &mut [Complex64], stride: i32) -> Result<()> {
+    crate::check_stride("gthrs_c64", x.len(), stride, y.len())?;
     let status = unsafe {
         sys::aoclsparse_zgthrs(
             x.len() as sys::aoclsparse_int,
@@ -1771,6 +1807,7 @@ pub fn gthrs_c64(y: &[Complex64], x: &mut [Complex64], stride: i32) -> Result<()
 }
 /// `Complex32` strided sparse gather.
 pub fn gthrs_c32(y: &[Complex32], x: &mut [Complex32], stride: i32) -> Result<()> {
+    crate::check_stride("gthrs_c32", x.len(), stride, y.len())?;
     let status = unsafe {
         sys::aoclsparse_cgthrs(
             x.len() as sys::aoclsparse_int,
@@ -1788,6 +1825,7 @@ pub fn gthrz_c64(
     indx: &[sys::aoclsparse_int],
     x: &mut [Complex64],
 ) -> Result<()> {
+    crate::check_index_vector("gthrz_c64", x.len(), indx, y.len())?;
     let status = unsafe {
         sys::aoclsparse_zgthrz(
             x.len() as sys::aoclsparse_int,
@@ -1804,6 +1842,7 @@ pub fn gthrz_c32(
     indx: &[sys::aoclsparse_int],
     x: &mut [Complex32],
 ) -> Result<()> {
+    crate::check_index_vector("gthrz_c32", x.len(), indx, y.len())?;
     let status = unsafe {
         sys::aoclsparse_cgthrz(
             x.len() as sys::aoclsparse_int,
@@ -1817,6 +1856,7 @@ pub fn gthrz_c32(
 
 /// `Complex64` strided sparse scatter.
 pub fn sctrs_c64(x: &[Complex64], y: &mut [Complex64], stride: i32) -> Result<()> {
+    crate::check_stride("sctrs_c64", x.len(), stride, y.len())?;
     let status = unsafe {
         sys::aoclsparse_zsctrs(
             x.len() as sys::aoclsparse_int,
@@ -1829,6 +1869,7 @@ pub fn sctrs_c64(x: &[Complex64], y: &mut [Complex64], stride: i32) -> Result<()
 }
 /// `Complex32` strided sparse scatter.
 pub fn sctrs_c32(x: &[Complex32], y: &mut [Complex32], stride: i32) -> Result<()> {
+    crate::check_stride("sctrs_c32", x.len(), stride, y.len())?;
     let status = unsafe {
         sys::aoclsparse_csctrs(
             x.len() as sys::aoclsparse_int,
@@ -1852,6 +1893,8 @@ pub fn syrkd_c64(
     order_c: Order,
     ldc: usize,
 ) -> Result<()> {
+    let (r, _) = crate::opdims(op_a, a.m, a.n);
+    crate::check_dense("syrkd", "C", order_c, r, r, ldc, c.len())?;
     let alpha_raw = sys::aoclsparse_double_complex_ {
         real: alpha.re,
         imag: alpha.im,
@@ -1883,6 +1926,8 @@ pub fn syrkd_c32(
     order_c: Order,
     ldc: usize,
 ) -> Result<()> {
+    let (r, _) = crate::opdims(op_a, a.m, a.n);
+    crate::check_dense("syrkd", "C", order_c, r, r, ldc, c.len())?;
     let alpha_raw = sys::aoclsparse_float_complex {
         real: alpha.re,
         imag: alpha.im,
@@ -1919,6 +1964,13 @@ pub fn syprd_c64(
     order_c: Order,
     ldc: usize,
 ) -> Result<()> {
+    let (bd, cd) = if op_a == Trans::No {
+        (a.n, a.m)
+    } else {
+        (a.m, a.n)
+    };
+    crate::check_dense("syprd", "B", order_b, bd, bd, ldb, b.len())?;
+    crate::check_dense("syprd", "C", order_c, cd, cd, ldc, c.len())?;
     let alpha_raw = sys::aoclsparse_double_complex_ {
         real: alpha.re,
         imag: alpha.im,
@@ -1956,6 +2008,13 @@ pub fn syprd_c32(
     order_c: Order,
     ldc: usize,
 ) -> Result<()> {
+    let (bd, cd) = if op_a == Trans::No {
+        (a.n, a.m)
+    } else {
+        (a.m, a.n)
+    };
+    crate::check_dense("syprd", "B", order_b, bd, bd, ldb, b.len())?;
+    crate::check_dense("syprd", "C", order_c, cd, cd, ldc, c.len())?;
     let alpha_raw = sys::aoclsparse_float_complex {
         real: alpha.re,
         imag: alpha.im,
