@@ -937,6 +937,34 @@ mod imp {
         })
     }
 
+    fn zmat() -> Vec<[f64; 2]> {
+        spd().iter().map(|&x| [x, 0.0]).collect()
+    }
+    fn zvec() -> Vec<[f64; 2]> {
+        bvec().iter().map(|&x| [x, 1.0]).collect()
+    }
+    fn zsolve(a: &mut [[f64; 2]], ip: &mut [Int], b: &mut [[f64; 2]]) -> Out {
+        let g = Grid::new(1, 1).unwrap();
+        let (da, db) = (desc(&g, N, N), desc(&g, N, 1));
+        pzgesv(N, 1, a, 1, 1, &da, ip, b, 1, 1, &db)
+    }
+    fn pzgesv_control() -> Out {
+        zsolve(&mut zmat(), &mut [0 as Int; 6], &mut zvec())
+    }
+    fn pzgesv_short_a() -> Out {
+        at_guard(&zmat(), N * N - 1, |a| {
+            zsolve(a, &mut [0 as Int; 6], &mut zvec())
+        })
+    }
+    fn pzgesv_short_b() -> Out {
+        at_guard(&zvec(), N - 1, |b| {
+            zsolve(&mut zmat(), &mut [0 as Int; 6], b)
+        })
+    }
+    fn pzgesv_short_ipiv() -> Out {
+        at_guard(&[0 as Int; 6], 5, |ip| zsolve(&mut zmat(), ip, &mut zvec()))
+    }
+
     const CASES: &[Case] = &[
         ("pdgesv_control", pdgesv_control),
         ("pdgesv_short_a", pdgesv_short_a),
@@ -976,6 +1004,10 @@ mod imp {
         ("pdgeqrf_short_a", pdgeqrf_short_a),
         ("pdgeqrf_short_tau", pdgeqrf_short_tau),
         ("pdgeqrf_short_work", pdgeqrf_short_work),
+        ("pzgesv_control", pzgesv_control),
+        ("pzgesv_short_a", pzgesv_short_a),
+        ("pzgesv_short_b", pzgesv_short_b),
+        ("pzgesv_short_ipiv", pzgesv_short_ipiv),
     ];
 
     pub fn main() {
