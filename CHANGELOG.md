@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.6.11 - 2026-12-03 (allocated by the gate; fix: aocl-crypto Cmac applies the requested AesKeyLen)
 
-- `aocl-crypto`: Cmac now applies the requested AesKeyLen (version: pm-assist to allocate).
+- `aocl-crypto`: Cmac now applies the requested AesKeyLen. A key whose length does not match returns InvalidArgument.
 
 ## 0.6.10 - 2026-12-03 (allocated by the gate; tests and a generator option only, no library change)
 
