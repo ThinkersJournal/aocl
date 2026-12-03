@@ -152,5 +152,8 @@ for name,ty,trait,slices,call,layout in specs:
         out+=f"control!({tag}_control, {build(None)});\n"
         for key,sz,mut in slices:
             out+=("case" if layout else "tolerated")+f"!({tag}_short_{key}, {build(key)});\n"
+# optional 2nd argument "f32": the same cases for f32 / Complex32 (the generator is written for f64 / Complex64)
+if len(sys.argv) > 2 and sys.argv[2] == "f32":
+    out = out.replace("Complex64", "Complex32").replace("complex64", "complex32").replace("f64", "f32")
 open(sys.argv[1],"w",encoding="utf8").write(out)
 print(len([1 for s in specs]),"specs")
