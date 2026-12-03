@@ -8,6 +8,7 @@ fn unhex(s: &str) -> Vec<u8> {
 }
 
 const KEY16: &str = "2b7e151628aed2a6abf7158809cf4f3c";
+const KEY24: &str = "8e73b0f7da0e6452c810f32b809079e562f8ead2522c6b7b";
 const KEY32: &str = "603deb1015ca71be2b73aef0857d77811f352c073b6108d72d9810a30914dff4";
 const BLOCK: &str = "6bc1bee22e409f96e93d7e117393172a";
 
@@ -26,6 +27,18 @@ fn bits128_known_answers() {
     assert_eq!(
         tag(AesKeyLen::Bits128, KEY16, BLOCK),
         unhex("070a16b46b4d4144f79bdd9dd04a287c")
+    );
+}
+
+#[test]
+fn bits192_known_answers() {
+    assert_eq!(
+        tag(AesKeyLen::Bits192, KEY24, ""),
+        unhex("d17ddf46adaacde531cac483de7a9367")
+    );
+    assert_eq!(
+        tag(AesKeyLen::Bits192, KEY24, BLOCK),
+        unhex("9e99a7bf31e710900662f65e617c5184")
     );
 }
 
