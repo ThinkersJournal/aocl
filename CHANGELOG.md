@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **`aocl-lapack` tests: f32 / Complex32 copy of the hand-written `rest_lengths` guard-page harness (band solvers, direct `geev`, `gesvdx`, `orgbr` / `ungbr`): 44 passed, 0 failed (34 short-buffer cases, 10 controls; Windows, AOCL; Linux unmeasured; tests only; version: pm-assist to allocate).** `slasrt` / `dlasrt` take the length from the slice itself, so they have no short-buffer case.
+- **`aocl-lapack` tests: the hand-written `rest_lengths` guard-page harness (band solvers, direct `geev`, `gesvdx`, `orgbr` / `ungbr`) has an f32 / Complex32 copy, and both files now also cover the complex `gesvdx` and `ungbr` (`zgesvdx`, `cgesvdx`, `zungbr`, `cungbr`), which had no short-buffer case: `rest_lengths` 53 passed and `rest_lengths_f32` 53 passed, 0 failed (each: 41 short-buffer cases, 12 controls; Windows, AOCL; Linux unmeasured; tests only; version: pm-assist to allocate).** The added complex cases were run only with the length checks in place (no before-fix measurement). `slasrt` / `dlasrt` take the length from the slice itself, so they have no short-buffer case.
 
 ## 0.6.10 - 2026-12-03 (allocated by the gate; tests and a generator option only, no library change)
 

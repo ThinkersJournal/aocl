@@ -2,6 +2,7 @@
 //! short at the end of a committed page before a PAGE_NOACCESS page (a fault = HOLE); the control (right sizes) must succeed. Windows only; Linux unmeasured.
 #![cfg(windows)]
 use aocl_lapack::*;
+use aocl_types::Complex32;
 use core::ffi::c_void;
 
 extern "system" {
@@ -805,4 +806,208 @@ case!(orgbr_short_a, {
 case!(orgbr_short_tau, {
     let (mut a, tq) = bidiag();
     at_guard(&tq, 2, |t| sorgbr(BidiagVect::Q, 4, 3, 3, &mut a, 3, t))
+});
+// gesvdx c32: 4 x 3, ns <= 3; u is 4 x 3 (ldu 3), vt is 3 x 3 (ldvt 3), superb 12 * min(m, n) = 36
+fn m43c32() -> Vec<Complex32> {
+    m43()
+        .into_iter()
+        .map(|x| Complex32::new(x, 0.5 * x))
+        .collect()
+}
+control!(gesvdx_c32_control, {
+    let (mut a, mut s, mut u, mut vt, mut sb) = (
+        m43c32(),
+        vec![0.0; 3],
+        vec![Complex32::new(0.0, 0.0); 12],
+        vec![Complex32::new(0.0, 0.0); 9],
+        vec![0 as Int; 36],
+    );
+    cgesvdx(
+        true,
+        true,
+        Range::All,
+        4,
+        3,
+        &mut a,
+        3,
+        0.0,
+        0.0,
+        0,
+        0,
+        &mut s,
+        &mut u,
+        3,
+        &mut vt,
+        3,
+        &mut sb,
+    )
+});
+case!(gesvdx_c32_short_a, {
+    let (mut s, mut u, mut vt, mut sb) = (
+        vec![0.0; 3],
+        vec![Complex32::new(0.0, 0.0); 12],
+        vec![Complex32::new(0.0, 0.0); 9],
+        vec![0 as Int; 36],
+    );
+    at_guard(&m43c32(), 11, |a| {
+        cgesvdx(
+            true,
+            true,
+            Range::All,
+            4,
+            3,
+            a,
+            3,
+            0.0,
+            0.0,
+            0,
+            0,
+            &mut s,
+            &mut u,
+            3,
+            &mut vt,
+            3,
+            &mut sb,
+        )
+    })
+});
+case!(gesvdx_c32_short_s, {
+    let (mut a, mut u, mut vt, mut sb) = (
+        m43c32(),
+        vec![Complex32::new(0.0, 0.0); 12],
+        vec![Complex32::new(0.0, 0.0); 9],
+        vec![0 as Int; 36],
+    );
+    at_guard(&[0.0f32; 3], 2, |s| {
+        cgesvdx(
+            true,
+            true,
+            Range::All,
+            4,
+            3,
+            &mut a,
+            3,
+            0.0,
+            0.0,
+            0,
+            0,
+            s,
+            &mut u,
+            3,
+            &mut vt,
+            3,
+            &mut sb,
+        )
+    })
+});
+case!(gesvdx_c32_short_u, {
+    let (mut a, mut s, mut vt, mut sb) = (
+        m43c32(),
+        vec![0.0; 3],
+        vec![Complex32::new(0.0, 0.0); 9],
+        vec![0 as Int; 36],
+    );
+    at_guard(&[Complex32::new(0.0, 0.0); 12], 11, |u| {
+        cgesvdx(
+            true,
+            true,
+            Range::All,
+            4,
+            3,
+            &mut a,
+            3,
+            0.0,
+            0.0,
+            0,
+            0,
+            &mut s,
+            u,
+            3,
+            &mut vt,
+            3,
+            &mut sb,
+        )
+    })
+});
+case!(gesvdx_c32_short_vt, {
+    let (mut a, mut s, mut u, mut sb) = (
+        m43c32(),
+        vec![0.0; 3],
+        vec![Complex32::new(0.0, 0.0); 12],
+        vec![0 as Int; 36],
+    );
+    at_guard(&[Complex32::new(0.0, 0.0); 9], 8, |vt| {
+        cgesvdx(
+            true,
+            true,
+            Range::All,
+            4,
+            3,
+            &mut a,
+            3,
+            0.0,
+            0.0,
+            0,
+            0,
+            &mut s,
+            &mut u,
+            3,
+            vt,
+            3,
+            &mut sb,
+        )
+    })
+});
+case!(gesvdx_c32_short_superb, {
+    let (mut a, mut s, mut u, mut vt) = (
+        m43c32(),
+        vec![0.0; 3],
+        vec![Complex32::new(0.0, 0.0); 12],
+        vec![Complex32::new(0.0, 0.0); 9],
+    );
+    at_guard(&[0 as Int; 36], 35, |sb| {
+        cgesvdx(
+            true,
+            true,
+            Range::All,
+            4,
+            3,
+            &mut a,
+            3,
+            0.0,
+            0.0,
+            0,
+            0,
+            &mut s,
+            &mut u,
+            3,
+            &mut vt,
+            3,
+            sb,
+        )
+    })
+});
+// ungbr c32 'Q' on the reflectors of a 4 x 3 gebrd: a is 4 x 3 (lda 3), tau = tauq (3)
+fn bidiag_c32() -> (Vec<Complex32>, Vec<Complex32>) {
+    let (mut a, mut d, mut e, mut tq, mut tp) = (
+        m43c32(),
+        vec![0.0; 3],
+        vec![0.0; 2],
+        vec![Complex32::new(0.0, 0.0); 3],
+        vec![Complex32::new(0.0, 0.0); 3],
+    );
+    cgebrd(4, 3, &mut a, 3, &mut d, &mut e, &mut tq, &mut tp).unwrap();
+    (a, tq)
+}
+control!(ungbr_c32_control, {
+    let (mut a, tq) = bidiag_c32();
+    cungbr(BidiagVect::Q, 4, 3, 3, &mut a, 3, &tq)
+});
+case!(ungbr_c32_short_a, {
+    let (a0, tq) = bidiag_c32();
+    at_guard(&a0, 11, |a| cungbr(BidiagVect::Q, 4, 3, 3, a, 3, &tq))
+});
+case!(ungbr_c32_short_tau, {
+    let (mut a, tq) = bidiag_c32();
+    at_guard(&tq, 2, |t| cungbr(BidiagVect::Q, 4, 3, 3, &mut a, 3, t))
 });
