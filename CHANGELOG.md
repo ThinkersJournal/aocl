@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **`aocl-lapack` tests: f32 / Complex32 copy of the hand-written `rest_lengths` guard-page harness (band solvers, direct `geev`, `gesvdx`, `orgbr` / `ungbr`): 44 passed, 0 failed (34 short-buffer cases, 10 controls; Windows, AOCL; Linux unmeasured; tests only; version: pm-assist to allocate).** `slasrt` / `dlasrt` take the length from the slice itself, so they have no short-buffer case.
+
 ## 0.6.9 - 2026-12-02 (allocated by the gate; fix: aocl-data-analytics narrows `da_int` to `i32` with a range check)
 
 - `aocl-data-analytics`: two result conversions from `da_int` to `i32` were `as` casts and are now a checked narrowing: under the `ilp64` feature an out-of-range value returns `InvalidArgument` instead of wrapping (identity under LP64). No public item added or removed.
