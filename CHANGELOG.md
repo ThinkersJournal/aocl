@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (version: pm-assist to allocate; BREAKING)
+## 0.7.0 - 2026-12-04 (allocated by the gate; BREAKING: aocl-crypto validates AEAD tag-length arguments)
 
 - `aocl-crypto`: AEAD tag-length arguments are validated. `Aead::get_tag` and `Aead::verify_and_decrypt` accept only the session's tag length (16 bytes; for CCM the length given to `Aead::new_ccm`, or 12 after `Aead::new`) and return `InvalidArgument` otherwise. Callers that used truncated tags must now pass full-length ones.
 
