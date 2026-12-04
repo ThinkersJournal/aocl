@@ -1,9 +1,10 @@
-//! (23 of these 34 short cases were access violations before the checks.) Guard-page harness for the aocl-lapack functions the generated harness does not reach: the band solvers `gbsv` / `gbtrf` / `gbtrs` and the
+//! (23 of the first 34 short cases were access violations before the checks; the 7 Complex64 `gesvdx` / `ungbr` cases were added later, not run before them.) Guard-page harness for the aocl-lapack functions the generated harness does not reach: the band solvers `gbsv` / `gbtrf` / `gbtrs` and the
 //! direct trait `geev` (real f64 and complex c64), `gesvdx`, `orgbr` / `ungbr`. Hand-written. Each case passes ONE buffer ONE ELEMENT short
 //! at the end of a committed page before a PAGE_NOACCESS page (a fault = HOLE); one process per test (tools/safe-api-harness.py); the control
 //! (right sizes) must succeed. Windows only; Linux unmeasured.
 #![cfg(windows)]
 use aocl_lapack::*;
+use aocl_types::Complex64;
 use core::ffi::c_void;
 
 extern "system" {
@@ -807,4 +808,208 @@ case!(orgbr_short_a, {
 case!(orgbr_short_tau, {
     let (mut a, tq) = bidiag();
     at_guard(&tq, 2, |t| dorgbr(BidiagVect::Q, 4, 3, 3, &mut a, 3, t))
+});
+// gesvdx c64: 4 x 3, ns <= 3; u is 4 x 3 (ldu 3), vt is 3 x 3 (ldvt 3), superb 12 * min(m, n) = 36
+fn m43c64() -> Vec<Complex64> {
+    m43()
+        .into_iter()
+        .map(|x| Complex64::new(x, 0.5 * x))
+        .collect()
+}
+control!(gesvdx_c64_control, {
+    let (mut a, mut s, mut u, mut vt, mut sb) = (
+        m43c64(),
+        vec![0.0; 3],
+        vec![Complex64::new(0.0, 0.0); 12],
+        vec![Complex64::new(0.0, 0.0); 9],
+        vec![0 as Int; 36],
+    );
+    zgesvdx(
+        true,
+        true,
+        Range::All,
+        4,
+        3,
+        &mut a,
+        3,
+        0.0,
+        0.0,
+        0,
+        0,
+        &mut s,
+        &mut u,
+        3,
+        &mut vt,
+        3,
+        &mut sb,
+    )
+});
+case!(gesvdx_c64_short_a, {
+    let (mut s, mut u, mut vt, mut sb) = (
+        vec![0.0; 3],
+        vec![Complex64::new(0.0, 0.0); 12],
+        vec![Complex64::new(0.0, 0.0); 9],
+        vec![0 as Int; 36],
+    );
+    at_guard(&m43c64(), 11, |a| {
+        zgesvdx(
+            true,
+            true,
+            Range::All,
+            4,
+            3,
+            a,
+            3,
+            0.0,
+            0.0,
+            0,
+            0,
+            &mut s,
+            &mut u,
+            3,
+            &mut vt,
+            3,
+            &mut sb,
+        )
+    })
+});
+case!(gesvdx_c64_short_s, {
+    let (mut a, mut u, mut vt, mut sb) = (
+        m43c64(),
+        vec![Complex64::new(0.0, 0.0); 12],
+        vec![Complex64::new(0.0, 0.0); 9],
+        vec![0 as Int; 36],
+    );
+    at_guard(&[0.0f64; 3], 2, |s| {
+        zgesvdx(
+            true,
+            true,
+            Range::All,
+            4,
+            3,
+            &mut a,
+            3,
+            0.0,
+            0.0,
+            0,
+            0,
+            s,
+            &mut u,
+            3,
+            &mut vt,
+            3,
+            &mut sb,
+        )
+    })
+});
+case!(gesvdx_c64_short_u, {
+    let (mut a, mut s, mut vt, mut sb) = (
+        m43c64(),
+        vec![0.0; 3],
+        vec![Complex64::new(0.0, 0.0); 9],
+        vec![0 as Int; 36],
+    );
+    at_guard(&[Complex64::new(0.0, 0.0); 12], 11, |u| {
+        zgesvdx(
+            true,
+            true,
+            Range::All,
+            4,
+            3,
+            &mut a,
+            3,
+            0.0,
+            0.0,
+            0,
+            0,
+            &mut s,
+            u,
+            3,
+            &mut vt,
+            3,
+            &mut sb,
+        )
+    })
+});
+case!(gesvdx_c64_short_vt, {
+    let (mut a, mut s, mut u, mut sb) = (
+        m43c64(),
+        vec![0.0; 3],
+        vec![Complex64::new(0.0, 0.0); 12],
+        vec![0 as Int; 36],
+    );
+    at_guard(&[Complex64::new(0.0, 0.0); 9], 8, |vt| {
+        zgesvdx(
+            true,
+            true,
+            Range::All,
+            4,
+            3,
+            &mut a,
+            3,
+            0.0,
+            0.0,
+            0,
+            0,
+            &mut s,
+            &mut u,
+            3,
+            vt,
+            3,
+            &mut sb,
+        )
+    })
+});
+case!(gesvdx_c64_short_superb, {
+    let (mut a, mut s, mut u, mut vt) = (
+        m43c64(),
+        vec![0.0; 3],
+        vec![Complex64::new(0.0, 0.0); 12],
+        vec![Complex64::new(0.0, 0.0); 9],
+    );
+    at_guard(&[0 as Int; 36], 35, |sb| {
+        zgesvdx(
+            true,
+            true,
+            Range::All,
+            4,
+            3,
+            &mut a,
+            3,
+            0.0,
+            0.0,
+            0,
+            0,
+            &mut s,
+            &mut u,
+            3,
+            &mut vt,
+            3,
+            sb,
+        )
+    })
+});
+// ungbr c64 'Q' on the reflectors of a 4 x 3 gebrd: a is 4 x 3 (lda 3), tau = tauq (3)
+fn bidiag_c64() -> (Vec<Complex64>, Vec<Complex64>) {
+    let (mut a, mut d, mut e, mut tq, mut tp) = (
+        m43c64(),
+        vec![0.0; 3],
+        vec![0.0; 2],
+        vec![Complex64::new(0.0, 0.0); 3],
+        vec![Complex64::new(0.0, 0.0); 3],
+    );
+    zgebrd(4, 3, &mut a, 3, &mut d, &mut e, &mut tq, &mut tp).unwrap();
+    (a, tq)
+}
+control!(ungbr_c64_control, {
+    let (mut a, tq) = bidiag_c64();
+    zungbr(BidiagVect::Q, 4, 3, 3, &mut a, 3, &tq)
+});
+case!(ungbr_c64_short_a, {
+    let (a0, tq) = bidiag_c64();
+    at_guard(&a0, 11, |a| zungbr(BidiagVect::Q, 4, 3, 3, a, 3, &tq))
+});
+case!(ungbr_c64_short_tau, {
+    let (mut a, tq) = bidiag_c64();
+    at_guard(&tq, 2, |t| zungbr(BidiagVect::Q, 4, 3, 3, &mut a, 3, t))
 });

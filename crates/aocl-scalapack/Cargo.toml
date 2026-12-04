@@ -45,3 +45,7 @@ harness = false
 [[test]]
 name = "guard_lengths"
 harness = false
+
+[[test]]
+name = "guard_lengths_f32"
+harness = false
