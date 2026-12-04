@@ -2238,6 +2238,13 @@ impl Pca {
                 m_samples * m_features
             )));
         }
+        // The library writes one column per FITTED component, whatever the caller says.
+        let fitted = self.fitted_components()?;
+        if n_components < fitted {
+            return Err(Error::InvalidArgument(format!(
+                "PCA transform: n_components {n_components} < fitted components {fitted}"
+            )));
+        }
         if out.len() < m_samples * n_components {
             return Err(Error::InvalidArgument(format!(
                 "PCA transform: out length {} < m_samples·n_components = {}",
@@ -2257,6 +2264,25 @@ impl Pca {
             )
         };
         check_status("data-analytics", status)
+    }
+}
+
+impl Pca {
+    /// The number of components found by the last fit (`rinfo` = `[n_samples, n_features, n_components]`).
+    fn fitted_components(&self) -> Result<usize> {
+        let mut dim: sys::da_int = 3;
+        let mut info = [0.0_f64; 3];
+        let status = unsafe {
+            sys::da_handle_get_result_d(
+                self.handle.raw,
+                sys::da_result__da_rinfo,
+                &mut dim,
+                info.as_mut_ptr(),
+            )
+        };
+        self.handle.note_status(status);
+        check_status("data-analytics", status)?;
+        Ok(info[2] as usize)
     }
 }
 
