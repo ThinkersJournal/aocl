@@ -2052,6 +2052,15 @@ pub fn create_csc_c64(
     row_idx: &mut [sys::aoclsparse_int],
     val: &mut [Complex64],
 ) -> Result<sys::aoclsparse_matrix> {
+    crate::check_creator_arrays(
+        "create_csc_c64",
+        base,
+        n,
+        nnz,
+        col_ptr,
+        row_idx.len(),
+        val.len(),
+    )?;
     let mut raw: sys::aoclsparse_matrix = std::ptr::null_mut();
     let status = unsafe {
         sys::aoclsparse_create_zcsc(
@@ -2081,6 +2090,15 @@ pub fn create_csc_c32(
     row_idx: &mut [sys::aoclsparse_int],
     val: &mut [Complex32],
 ) -> Result<sys::aoclsparse_matrix> {
+    crate::check_creator_arrays(
+        "create_csc_c32",
+        base,
+        n,
+        nnz,
+        col_ptr,
+        row_idx.len(),
+        val.len(),
+    )?;
     let mut raw: sys::aoclsparse_matrix = std::ptr::null_mut();
     let status = unsafe {
         sys::aoclsparse_create_ccsc(
@@ -2115,6 +2133,24 @@ pub fn create_tcsr_c64(
     val_l: &mut [Complex64],
     val_u: &mut [Complex64],
 ) -> Result<sys::aoclsparse_matrix> {
+    crate::check_creator_arrays(
+        "create_tcsr_c64",
+        base,
+        m,
+        0,
+        row_ptr_l,
+        col_idx_l.len(),
+        val_l.len(),
+    )?;
+    crate::check_creator_arrays(
+        "create_tcsr_c64",
+        base,
+        m,
+        0,
+        row_ptr_u,
+        col_idx_u.len(),
+        val_u.len(),
+    )?;
     let mut raw: sys::aoclsparse_matrix = std::ptr::null_mut();
     let status = unsafe {
         sys::aoclsparse_create_ztcsr(
@@ -2150,6 +2186,24 @@ pub fn create_tcsr_c32(
     val_l: &mut [Complex32],
     val_u: &mut [Complex32],
 ) -> Result<sys::aoclsparse_matrix> {
+    crate::check_creator_arrays(
+        "create_tcsr_c32",
+        base,
+        m,
+        0,
+        row_ptr_l,
+        col_idx_l.len(),
+        val_l.len(),
+    )?;
+    crate::check_creator_arrays(
+        "create_tcsr_c32",
+        base,
+        m,
+        0,
+        row_ptr_u,
+        col_idx_u.len(),
+        val_u.len(),
+    )?;
     let mut raw: sys::aoclsparse_matrix = std::ptr::null_mut();
     let status = unsafe {
         sys::aoclsparse_create_ctcsr(

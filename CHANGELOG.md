@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **BREAKING: `aocl-sparse` creators validate array lengths** (`create_csc_*` and `create_tcsr_*`, all four element types): the pointer array must have one entry per column (CSC) or row (TCSR) plus one, start at the index base and be non-decreasing, and the index and value arrays must cover it (CSC: and `nnz`). Otherwise `Error::InvalidArgument`; a short value array, accepted before, is now refused. 40 tests in `tests/creator_lengths.rs` (Windows; Linux unmeasured). (version: pm-assist to allocate)
+- **BREAKING: `aocl-sparse` `csr2ell_*` and `csr2dia_*` validate their size argument**: `ell_width` must hold the longest row and `dia_num_diag` every diagonal with a stored entry, else `Error::InvalidArgument`. 8 tests in `tests/convert_widths.rs` (f64 and f32; Windows; Linux unmeasured). (version: pm-assist to allocate)
+
 ## 0.7.0 - 2026-12-04 (allocated by the gate; BREAKING: aocl-crypto validates AEAD tag-length arguments)
 
 - `aocl-crypto`: AEAD tag-length arguments are validated. `Aead::get_tag` and `Aead::verify_and_decrypt` accept only the session's tag length (16 bytes; for CCM the length given to `Aead::new_ccm`, or 12 after `Aead::new`) and return `InvalidArgument` otherwise. Callers that used truncated tags must now pass full-length ones.
