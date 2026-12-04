@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.0 - 2026-12-04 (allocated by the gate; BREAKING: size arguments are validated in aocl-sparse, aocl-data-analytics and aocl-fft)
 
 - **`aocl-fft` 2-D / 3-D size products are checked** (`dft_2d_inplace*`, `dft_3d_inplace*`, `Plan` / `PlanF32` `dft_2d` and `dft_3d`): dimensions whose element or byte count does not fit return `Error::InvalidArgument`. 8 tests in `tests/dimension_products.rs` (f64 and f32; Windows; Linux unmeasured). (version: pm-assist to allocate)
 - **BREAKING: `aocl-data-analytics` `Pca::transform` validates `n_components`**: it must be at least the number of fitted components, else `Error::InvalidArgument`; calling it before a successful fit now returns the error of the result query. 2 tests in `tests/pca_components.rs` (Windows; Linux unmeasured). (version: pm-assist to allocate)
