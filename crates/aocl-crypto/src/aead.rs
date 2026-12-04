@@ -77,6 +77,8 @@ pub struct Aead {
     _context: Box<[u8]>,
     /// CCM session: AOCL wants the lengths set between request and init, so after [`Aead::new`] they cannot be set.
     ccm: bool,
+    /// Tag length of this session; [`Aead::get_tag`] and [`Aead::verify_and_decrypt`] accept no other.
+    tag_len: usize,
 }
 
 impl Aead {
@@ -112,6 +114,7 @@ impl Aead {
             handle,
             _context: context,
             ccm: matches!(mode, Mode::AesCcm),
+            tag_len: mode.default_tag_len(),
         })
     }
 
@@ -148,6 +151,7 @@ impl Aead {
             handle,
             _context: context,
             ccm: true,
+            tag_len,
         })
     }
 
@@ -225,9 +229,22 @@ impl Aead {
         })
     }
 
+    fn check_tag_len(&self, op: &str, len: usize) -> Result<()> {
+        if len == self.tag_len {
+            return Ok(());
+        }
+        Err(Error::InvalidArgument(format!(
+            "{op}: the tag of this session is {} bytes, got {len}",
+            self.tag_len
+        )))
+    }
+
     /// Read the computed authentication tag into `out`. Call after
     /// [`Aead::encrypt`] / [`Aead::decrypt`].
+    /// `out` must be exactly the session's tag length: 16 bytes, or for CCM the length given to
+    /// [`Aead::new_ccm`] (12 for a CCM session built with [`Aead::new`]).
     pub fn get_tag(&mut self, out: &mut [u8]) -> Result<()> {
+        self.check_tag_len("get_tag", out.len())?;
         check(unsafe {
             sys::alcp_cipher_aead_get_tag(&mut self.handle, out.as_mut_ptr(), out.len() as u64)
         })
@@ -242,6 +259,7 @@ impl Aead {
         plaintext: &mut [u8],
         expected_tag: &[u8],
     ) -> Result<()> {
+        self.check_tag_len("verify_and_decrypt", expected_tag.len())?;
         self.decrypt(ciphertext, plaintext)?;
         // AOCL 5.3 compares the buffer passed to `alcp_cipher_aead_get_tag` with the tag it computed during decryption
         // and returns ALC_ERROR_TAG_MISMATCH (14); older versions overwrite the buffer with the computed tag. So pass
