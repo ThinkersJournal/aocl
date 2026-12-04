@@ -61,6 +61,19 @@ fn check_n(name: &str, n: usize) -> Result<i32> {
     Ok(n as i32)
 }
 
+/// Element count of a `dims` array of `T`, refused when the element or byte count does not fit (a wrapped product passes every
+/// length check below it).
+fn check_total<T>(name: &str, dims: &[usize]) -> Result<usize> {
+    dims.iter()
+        .try_fold(1usize, |total, &n| total.checked_mul(n))
+        .filter(|total| {
+            total
+                .checked_mul(std::mem::size_of::<T>())
+                .is_some_and(|bytes| bytes <= isize::MAX as usize - PLAN_ALIGN)
+        })
+        .ok_or_else(|| Error::InvalidArgument(format!("{name}: size {dims:?} is too large")))
+}
+
 /// Alignment every array handed to a plan executor must have. A plan is built on 16-byte-aligned scratch arrays (`AlignedBuf`) and
 /// FFTW requires the arrays it is later executed on (`fftw_execute_dft*`) to have the alignment the plan was created for: its SIMD code
 /// assumes it, and a `&mut [[f64; 2]]` guarantees only 8 bytes (access violation measured on AOCL 6.0.68,
@@ -144,7 +157,7 @@ pub fn dft_2d_inplace(
     if n0 == 0 || n1 == 0 {
         return Ok(());
     }
-    let need = n0 * n1;
+    let need = check_total::<[f64; 2]>("dft_2d_inplace", &[n0, n1])?;
     if data.len() < need {
         return Err(Error::InvalidArgument(format!(
             "dft_2d_inplace: data length {} < n0·n1 = {need}",
@@ -178,7 +191,7 @@ pub fn dft_3d_inplace(
     if n0 == 0 || n1 == 0 || n2 == 0 {
         return Ok(());
     }
-    let need = n0 * n1 * n2;
+    let need = check_total::<[f64; 2]>("dft_3d_inplace", &[n0, n1, n2])?;
     if data.len() < need {
         return Err(Error::InvalidArgument(format!(
             "dft_3d_inplace: data length {} < n0·n1·n2 = {need}",
@@ -353,8 +366,9 @@ impl Plan {
         }
         let n0_i = check_n("dft_2d: n0", n0)?;
         let n1_i = check_n("dft_2d: n1", n1)?;
-        let mut scratch = AlignedBuf::<[f64; 2]>::zeroed(n0 * n1);
-        let mut scratch_out = AlignedBuf::<[f64; 2]>::zeroed(n0 * n1);
+        let total = check_total::<[f64; 2]>("dft_2d", &[n0, n1])?;
+        let mut scratch = AlignedBuf::<[f64; 2]>::zeroed(total);
+        let mut scratch_out = AlignedBuf::<[f64; 2]>::zeroed(total);
         let p = scratch.as_mut_ptr() as *mut sys::fftw_complex;
         let q = scratch_out.as_mut_ptr() as *mut sys::fftw_complex;
         let plan = {
@@ -367,7 +381,7 @@ impl Plan {
         Ok(Self {
             plan,
             kind: PlanKind::Complex,
-            n_total: n0 * n1,
+            n_total: total,
         })
     }
 
@@ -381,8 +395,9 @@ impl Plan {
         let n0_i = check_n("dft_3d: n0", n0)?;
         let n1_i = check_n("dft_3d: n1", n1)?;
         let n2_i = check_n("dft_3d: n2", n2)?;
-        let mut scratch = AlignedBuf::<[f64; 2]>::zeroed(n0 * n1 * n2);
-        let mut scratch_out = AlignedBuf::<[f64; 2]>::zeroed(n0 * n1 * n2);
+        let total = check_total::<[f64; 2]>("dft_3d", &[n0, n1, n2])?;
+        let mut scratch = AlignedBuf::<[f64; 2]>::zeroed(total);
+        let mut scratch_out = AlignedBuf::<[f64; 2]>::zeroed(total);
         let p = scratch.as_mut_ptr() as *mut sys::fftw_complex;
         let q = scratch_out.as_mut_ptr() as *mut sys::fftw_complex;
         let plan = {
@@ -397,7 +412,7 @@ impl Plan {
         Ok(Self {
             plan,
             kind: PlanKind::Complex,
-            n_total: n0 * n1 * n2,
+            n_total: total,
         })
     }
 
@@ -598,7 +613,7 @@ pub fn dft_2d_inplace_f32(
     if n0 == 0 || n1 == 0 {
         return Ok(());
     }
-    let need = n0 * n1;
+    let need = check_total::<[f32; 2]>("dft_2d_inplace_f32", &[n0, n1])?;
     if data.len() < need {
         return Err(Error::InvalidArgument(format!(
             "dft_2d_inplace_f32: data length {} < n0·n1 = {need}",
@@ -632,7 +647,7 @@ pub fn dft_3d_inplace_f32(
     if n0 == 0 || n1 == 0 || n2 == 0 {
         return Ok(());
     }
-    let need = n0 * n1 * n2;
+    let need = check_total::<[f32; 2]>("dft_3d_inplace_f32", &[n0, n1, n2])?;
     if data.len() < need {
         return Err(Error::InvalidArgument(format!(
             "dft_3d_inplace_f32: data length {} < n0·n1·n2 = {need}",
@@ -788,8 +803,9 @@ impl PlanF32 {
         }
         let n0_i = check_n("dft_2d: n0", n0)?;
         let n1_i = check_n("dft_2d: n1", n1)?;
-        let mut scratch = AlignedBuf::<[f32; 2]>::zeroed(n0 * n1);
-        let mut scratch_out = AlignedBuf::<[f32; 2]>::zeroed(n0 * n1);
+        let total = check_total::<[f32; 2]>("dft_2d", &[n0, n1])?;
+        let mut scratch = AlignedBuf::<[f32; 2]>::zeroed(total);
+        let mut scratch_out = AlignedBuf::<[f32; 2]>::zeroed(total);
         let p = scratch.as_mut_ptr() as *mut sys::fftwf_complex;
         let q = scratch_out.as_mut_ptr() as *mut sys::fftwf_complex;
         let plan = {
@@ -802,7 +818,7 @@ impl PlanF32 {
         Ok(Self {
             plan,
             kind: PlanKind::Complex,
-            n_total: n0 * n1,
+            n_total: total,
         })
     }
 
@@ -816,8 +832,9 @@ impl PlanF32 {
         let n0_i = check_n("dft_3d: n0", n0)?;
         let n1_i = check_n("dft_3d: n1", n1)?;
         let n2_i = check_n("dft_3d: n2", n2)?;
-        let mut scratch = AlignedBuf::<[f32; 2]>::zeroed(n0 * n1 * n2);
-        let mut scratch_out = AlignedBuf::<[f32; 2]>::zeroed(n0 * n1 * n2);
+        let total = check_total::<[f32; 2]>("dft_3d", &[n0, n1, n2])?;
+        let mut scratch = AlignedBuf::<[f32; 2]>::zeroed(total);
+        let mut scratch_out = AlignedBuf::<[f32; 2]>::zeroed(total);
         let p = scratch.as_mut_ptr() as *mut sys::fftwf_complex;
         let q = scratch_out.as_mut_ptr() as *mut sys::fftwf_complex;
         let plan = {
@@ -832,7 +849,7 @@ impl PlanF32 {
         Ok(Self {
             plan,
             kind: PlanKind::Complex,
-            n_total: n0 * n1 * n2,
+            n_total: total,
         })
     }
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **`aocl-fft` 2-D / 3-D size products are checked** (`dft_2d_inplace*`, `dft_3d_inplace*`, `Plan` / `PlanF32` `dft_2d` and `dft_3d`): dimensions whose element or byte count does not fit return `Error::InvalidArgument`. 8 tests in `tests/dimension_products.rs` (f64 and f32; Windows; Linux unmeasured). (version: pm-assist to allocate)
 - **BREAKING: `aocl-data-analytics` `Pca::transform` validates `n_components`**: it must be at least the number of fitted components, else `Error::InvalidArgument`; calling it before a successful fit now returns the error of the result query. 2 tests in `tests/pca_components.rs` (Windows; Linux unmeasured). (version: pm-assist to allocate)
 - **BREAKING: `aocl-sparse` creators validate array lengths** (`create_csc_*` and `create_tcsr_*`, all four element types): the pointer array must have one entry per column (CSC) or row (TCSR) plus one, start at the index base and be non-decreasing, and the index and value arrays must cover it (CSC: and `nnz`). Otherwise `Error::InvalidArgument`; a short value array, accepted before, is now refused. 40 tests in `tests/creator_lengths.rs` (Windows; Linux unmeasured). (version: pm-assist to allocate)
 - **BREAKING: `aocl-sparse` `csr2ell_*` and `csr2dia_*` validate their size argument**: `ell_width` must hold the longest row and `dia_num_diag` every diagonal with a stored entry, else `Error::InvalidArgument`. 8 tests in `tests/convert_widths.rs` (f64 and f32; Windows; Linux unmeasured). (version: pm-assist to allocate)
