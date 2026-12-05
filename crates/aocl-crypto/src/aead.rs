@@ -119,9 +119,14 @@ impl Aead {
     }
 
     /// Create an AES-CCM session with the plaintext length and tag length declared in the order AOCL requires (request,
-    /// set the lengths, THEN init). `tag_len` is 4..=16 (even) bytes; the nonce is 7..=13 bytes. This is the only way to
+    /// set the lengths, THEN init). `tag_len` must be an even number of bytes in 4..=16, else [`Error::InvalidArgument`]; the nonce is 7..=13 bytes. This is the only way to
     /// get a CCM tag other than the 12-byte default; [`Aead::set_ccm_lengths`] after [`Aead::new`] is refused.
     pub fn new_ccm(key: &[u8], nonce: &[u8], plaintext_len: u64, tag_len: usize) -> Result<Self> {
+        if !(4..=16).contains(&tag_len) || tag_len % 2 != 0 {
+            return Err(Error::InvalidArgument(format!(
+                "new_ccm: tag_len must be even and in 4..=16, got {tag_len}"
+            )));
+        }
         let key_len_bits = (key.len() as u64).saturating_mul(8);
         let context_size = unsafe { sys::alcp_cipher_aead_context_size() } as usize;
         if context_size == 0 {

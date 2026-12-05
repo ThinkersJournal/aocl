@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (BREAKING; version: pm-assist to allocate)
+
+- **BREAKING: `aocl-crypto` `Aead::new_ccm` validates `tag_len`**: it must be even and in 4..=16, else `Error::InvalidArgument`. Odd lengths from 5 to 15, accepted before, are now refused by `new_ccm`. Test `new_ccm_validates_tag_len` (Windows; Linux unmeasured).
+
 ## 0.8.1 - 2026-12-05 (allocated by pm-assist; tests only)
 
 - Guard-page cases, no library code changed: `aocl-blas` `?gemm_pack` / `?gemm_compute` over both layouts, transposes and packed / unpacked operands (f64, f32; `tests/pack_flags.rs`, 2 passed); `aocl-rng` `BlumBlumShub::new` argument lengths (`tests/guard_lengths.rs`, 13 passed in the file); `aocl-sparse` `blkcsrmv_f64` at block heights 1, 2, 3, 4, 5, 8, 16 (`tests/blk_heights.rs`, 7 passed). Windows, AOCL; Linux unmeasured. (version: pm-assist to allocate)
