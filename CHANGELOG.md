@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.2 - 2026-12-05 (allocated by pm-assist; tooling and measurement only)
+
+- `tools/link-all-crates.py` and its 2026-11-27 report and results across all crates; the self-hosted workflow runs it. No library code changed.
+
 ## 0.8.1 - 2026-12-05 (allocated by pm-assist; tests only)
 
 - Guard-page cases, no library code changed: `aocl-blas` `?gemm_pack` / `?gemm_compute` over both layouts, transposes and packed / unpacked operands (f64, f32; `tests/pack_flags.rs`, 2 passed); `aocl-rng` `BlumBlumShub::new` argument lengths (`tests/guard_lengths.rs`, 13 passed in the file); `aocl-sparse` `blkcsrmv_f64` at block heights 1, 2, 3, 4, 5, 8, 16 (`tests/blk_heights.rs`, 7 passed). Windows, AOCL; Linux unmeasured. (version: pm-assist to allocate)
