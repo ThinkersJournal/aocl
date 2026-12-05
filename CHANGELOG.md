@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (tests only; version: pm-assist to allocate)
+## 0.8.1 - 2026-12-05 (allocated by pm-assist; tests only)
 
 - Guard-page cases, no library code changed: `aocl-blas` `?gemm_pack` / `?gemm_compute` over both layouts, transposes and packed / unpacked operands (f64, f32; `tests/pack_flags.rs`, 2 passed); `aocl-rng` `BlumBlumShub::new` argument lengths (`tests/guard_lengths.rs`, 13 passed in the file); `aocl-sparse` `blkcsrmv_f64` at block heights 1, 2, 3, 4, 5, 8, 16 (`tests/blk_heights.rs`, 7 passed). Windows, AOCL; Linux unmeasured. (version: pm-assist to allocate)
 - `aocl-openrng-sys` (`publish = false`): the `link_all` test prints resolved / declared counts (type-checked only, not run); the measurement record notes that seed 0's words 5-8 equal Philox4x32-10 at counter 1, key 0. (version: pm-assist to allocate)
