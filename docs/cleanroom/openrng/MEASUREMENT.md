@@ -52,6 +52,9 @@ checked by two methods that are different artifacts:
 2. the PM's own check: a 12-line pure-Python Philox4x32-10 (M0 = 0xD2511F53, M1 = 0xCD9E8D57, W0 = 0x9E3779B9, W1 = 0xBB67AE85, 10 rounds) with counter 0 and key 0 gives the same four words (a different
    implementation from the published file).
 
+The next four words of the seed-0 record, `f8e4cca4 5cb200db b1a574eb 097eff67`, equal the same algorithm at counter 1, key 0 (computed afterwards by this lane in pure Python,
+which also reproduced the counter-0 words; no new library run).
+
 That **seed 0 corresponds to key 0 / counter 0 is this lane's measured fact** (an observed equality; there is no documented mapping in what was read). The seed-42 words have no reference
 (recorded only: identical across the two builds). Bit-for-bit reproducibility against oneMKL is **not measured** (no oneMKL output and no cited source here).
 
@@ -60,6 +63,9 @@ That **seed 0 corresponds to key 0 / counter 0 is this lane's measured fact** (a
 loaded-module check parsed the `MODULE` line with an anchored regex while the test harness prints it after `test record_loaded_modules ... ` on the same line (a driver bug, measurement
 unchanged). The driver was fixed (unanchored pattern, line 144) and re-run: `RAW-lp64-20261127-152006.txt` + `RAW-ilp64-20261127-152011.txt` (exit 0, hashes OK before running, tests exit 0,
 negative control fails to link naming the symbol, each `openrng.dll` loaded from its own build dir with the recorded hash) are the RECORD; the numbers are identical.
+
+The `link_all` test and harness copy now print `link_all: N resolved / M declared` (shown with `--nocapture`); added after the runs above, so no raw record holds that line, and the
+harness copy differs from the one that ran by it.
 
 ## NOT measured
 Linux; any other compiler or CPU; the `openrng_static.lib` link; OpenRNG's own tests; every distribution beyond Philox uniform and the bit generators beyond PHILOX4X32X10; thread safety;

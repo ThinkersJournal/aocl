@@ -2297,8 +2297,9 @@ pub fn csr2ell_f64(
         csr_col_ind,
         csr_val.len(),
     )?;
-    check_len("csr2ell", "ell_col_ind", ell_col_ind.len(), m * ell_width)?;
-    check_len("csr2ell", "ell_val", ell_val.len(), m * ell_width)?;
+    let cells = check_ell_width("csr2ell", m, csr_row_ptr, ell_width)?;
+    check_len("csr2ell", "ell_col_ind", ell_col_ind.len(), cells)?;
+    check_len("csr2ell", "ell_val", ell_val.len(), cells)?;
     let status = unsafe {
         sys::aoclsparse_dcsr2ell(
             m as sys::aoclsparse_int,
@@ -2334,8 +2335,9 @@ pub fn csr2ell_f32(
         csr_col_ind,
         csr_val.len(),
     )?;
-    check_len("csr2ell", "ell_col_ind", ell_col_ind.len(), m * ell_width)?;
-    check_len("csr2ell", "ell_val", ell_val.len(), m * ell_width)?;
+    let cells = check_ell_width("csr2ell", m, csr_row_ptr, ell_width)?;
+    check_len("csr2ell", "ell_col_ind", ell_col_ind.len(), cells)?;
+    check_len("csr2ell", "ell_val", ell_val.len(), cells)?;
     let status = unsafe {
         sys::aoclsparse_scsr2ell(
             m as sys::aoclsparse_int,
@@ -2374,8 +2376,10 @@ pub fn csr2dia_f64(
         csr_col_ind,
         csr_val.len(),
     )?;
+    let base = descr.index_base();
+    let cells = check_dia_count("csr2dia", m, base, csr_row_ptr, csr_col_ind, dia_num_diag)?;
     check_len("csr2dia", "dia_offset", dia_offset.len(), dia_num_diag)?;
-    check_len("csr2dia", "dia_val", dia_val.len(), m * dia_num_diag)?;
+    check_len("csr2dia", "dia_val", dia_val.len(), cells)?;
     let status = unsafe {
         sys::aoclsparse_dcsr2dia(
             m as sys::aoclsparse_int,
@@ -2413,8 +2417,10 @@ pub fn csr2dia_f32(
         csr_col_ind,
         csr_val.len(),
     )?;
+    let base = descr.index_base();
+    let cells = check_dia_count("csr2dia", m, base, csr_row_ptr, csr_col_ind, dia_num_diag)?;
     check_len("csr2dia", "dia_offset", dia_offset.len(), dia_num_diag)?;
-    check_len("csr2dia", "dia_val", dia_val.len(), m * dia_num_diag)?;
+    check_len("csr2dia", "dia_val", dia_val.len(), cells)?;
     let status = unsafe {
         sys::aoclsparse_scsr2dia(
             m as sys::aoclsparse_int,
@@ -3044,6 +3050,33 @@ pub(crate) fn check_len(name: &str, what: &str, have: usize, need: usize) -> Res
     Ok(())
 }
 
+/// Validate one pointer / index / value triple of a CSC or TCSR creator before the library sees it: `ptr` has `major + 1`
+/// entries, runs non-decreasing from the index base, and `idx` and `val` cover both its last entry and `min_len`.
+pub(crate) fn check_creator_arrays(
+    name: &str,
+    base: IndexBase,
+    major: usize,
+    min_len: usize,
+    ptr: &[sys::aoclsparse_int],
+    idx_len: usize,
+    val_len: usize,
+) -> Result<()> {
+    let entries = major
+        .checked_add(1)
+        .ok_or_else(|| Error::InvalidArgument(format!("{name}: dimension overflows")))?;
+    check_len(name, "pointer array", ptr.len(), entries)?;
+    let ptr = &ptr[..entries];
+    let b = base_offset(base);
+    if i64::from(ptr[0]) != b || ptr.windows(2).any(|w| w[1] < w[0]) {
+        return Err(Error::InvalidArgument(format!(
+            "{name}: the pointer array must start at the index base and be non-decreasing"
+        )));
+    }
+    let need = ((i64::from(ptr[major]) - b) as usize).max(min_len);
+    check_len(name, "index array", idx_len, need)?;
+    check_len(name, "value array", val_len, need)
+}
+
 fn base_offset(base: IndexBase) -> i64 {
     match base {
         IndexBase::Zero => 0,
@@ -3162,6 +3195,57 @@ pub(crate) fn check_csr_arrays(
         }
     }
     Ok(())
+}
+
+/// `ell_width` must hold the longest row (`row_ptr` already validated); returns `m * ell_width`.
+fn check_ell_width(
+    name: &str,
+    m: usize,
+    row_ptr: &[sys::aoclsparse_int],
+    width: usize,
+) -> Result<usize> {
+    let longest = row_ptr[..=m]
+        .windows(2)
+        .map(|w| (i64::from(w[1]) - i64::from(w[0])) as usize)
+        .max()
+        .unwrap_or(0);
+    if width < longest {
+        return Err(Error::InvalidArgument(format!(
+            "{name}: ell_width {width} is smaller than the longest row ({longest})"
+        )));
+    }
+    m.checked_mul(width)
+        .ok_or_else(|| Error::InvalidArgument(format!("{name}: m * ell_width overflows")))
+}
+
+/// `dia_num_diag` must hold every diagonal that has a stored entry (CSR arrays already validated); returns `m * dia_num_diag`.
+fn check_dia_count(
+    name: &str,
+    m: usize,
+    base: IndexBase,
+    row_ptr: &[sys::aoclsparse_int],
+    col_ind: &[sys::aoclsparse_int],
+    num: usize,
+) -> Result<usize> {
+    let b = base_offset(base);
+    let mut diagonals = std::collections::HashSet::new();
+    for (row, w) in row_ptr[..=m].windows(2).enumerate() {
+        let (first, last) = (
+            (i64::from(w[0]) - b) as usize,
+            (i64::from(w[1]) - b) as usize,
+        );
+        for &c in &col_ind[first..last] {
+            diagonals.insert(i64::from(c) - b - row as i64);
+        }
+    }
+    if num < diagonals.len() {
+        return Err(Error::InvalidArgument(format!(
+            "{name}: dia_num_diag {num} is smaller than the number of diagonals ({})",
+            diagonals.len()
+        )));
+    }
+    m.checked_mul(num)
+        .ok_or_else(|| Error::InvalidArgument(format!("{name}: m * dia_num_diag overflows")))
 }
 
 /// Shape of `op(A)` for an `m x n` matrix: `(rows, cols)`.
@@ -3437,6 +3521,24 @@ pub fn create_tcsr_f64(
     val_l: &mut [f64],
     val_u: &mut [f64],
 ) -> Result<sys::aoclsparse_matrix> {
+    check_creator_arrays(
+        "create_tcsr_f64",
+        base,
+        m,
+        0,
+        row_ptr_l,
+        col_idx_l.len(),
+        val_l.len(),
+    )?;
+    check_creator_arrays(
+        "create_tcsr_f64",
+        base,
+        m,
+        0,
+        row_ptr_u,
+        col_idx_u.len(),
+        val_u.len(),
+    )?;
     let mut raw: sys::aoclsparse_matrix = std::ptr::null_mut();
     let status = unsafe {
         sys::aoclsparse_create_dtcsr(
@@ -3473,6 +3575,24 @@ pub fn create_tcsr_f32(
     val_l: &mut [f32],
     val_u: &mut [f32],
 ) -> Result<sys::aoclsparse_matrix> {
+    check_creator_arrays(
+        "create_tcsr_f32",
+        base,
+        m,
+        0,
+        row_ptr_l,
+        col_idx_l.len(),
+        val_l.len(),
+    )?;
+    check_creator_arrays(
+        "create_tcsr_f32",
+        base,
+        m,
+        0,
+        row_ptr_u,
+        col_idx_u.len(),
+        val_u.len(),
+    )?;
     let mut raw: sys::aoclsparse_matrix = std::ptr::null_mut();
     let status = unsafe {
         sys::aoclsparse_create_stcsr(
@@ -3510,6 +3630,15 @@ pub fn create_csc_f64(
     row_idx: &mut [sys::aoclsparse_int],
     val: &mut [f64],
 ) -> Result<sys::aoclsparse_matrix> {
+    check_creator_arrays(
+        "create_csc_f64",
+        base,
+        n,
+        nnz,
+        col_ptr,
+        row_idx.len(),
+        val.len(),
+    )?;
     let mut raw: sys::aoclsparse_matrix = std::ptr::null_mut();
     let status = unsafe {
         sys::aoclsparse_create_dcsc(
@@ -3539,6 +3668,15 @@ pub fn create_csc_f32(
     row_idx: &mut [sys::aoclsparse_int],
     val: &mut [f32],
 ) -> Result<sys::aoclsparse_matrix> {
+    check_creator_arrays(
+        "create_csc_f32",
+        base,
+        n,
+        nnz,
+        col_ptr,
+        row_idx.len(),
+        val.len(),
+    )?;
     let mut raw: sys::aoclsparse_matrix = std::ptr::null_mut();
     let status = unsafe {
         sys::aoclsparse_create_scsc(

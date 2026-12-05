@@ -12,9 +12,9 @@ categories = ["api-bindings", "mathematics", "science"]
 keywords = ["aocl", "amd", "scalapack", "mpi", "blacs"]
 
 [dependencies]
-aocl-scalapack-sys = { version = "0.6", path = "../aocl-scalapack-sys" }
-aocl-error = { version = "0.6", path = "../aocl-error" }
-aocl-types = { version = "0.6", path = "../aocl-types" }
+aocl-scalapack-sys = { version = "0.8", path = "../aocl-scalapack-sys" }
+aocl-error = { version = "0.8", path = "../aocl-error" }
+aocl-types = { version = "0.8", path = "../aocl-types" }
 
 [features]
 default = []
@@ -44,4 +44,8 @@ harness = false
 
 [[test]]
 name = "guard_lengths"
+harness = false
+
+[[test]]
+name = "guard_lengths_f32"
 harness = false

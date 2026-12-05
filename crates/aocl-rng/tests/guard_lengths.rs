@@ -142,3 +142,30 @@ refuse!(multinomial_oversized_ldx, {
         rng().multinomial(10, &mut p, 3, o, (N + 2) as RngInt)
     })
 });
+
+// ---------------- Blum-Blum-Shub ----------------
+/// `np` / `nq` / `ns` = digits of p / q / s passed (0 or 1), each ending at the guard page. Primes 30011 and 40031 return promptly.
+fn bbs(np: usize, nq: usize, ns: usize) -> aocl_error::Result<()> {
+    let b = at_guard(&[30_011 as RngInt], np, |p| {
+        at_guard(&[40_031 as RngInt], nq, |q| {
+            at_guard(&[12_345 as RngInt], ns, |s| {
+                aocl_rng::BlumBlumShub::new(8, p, q, s)
+            })
+        })
+    });
+    b.and_then(|mut b| at_guard(&[0.0f64; 8], 8, |o| b.sample(o)))
+}
+#[test]
+fn bbs_exact_lengths_control() {
+    bbs(1, 1, 1).unwrap();
+}
+/// An empty `p`, `q` or `s` is refused by the library itself (`info` = -2 / -4 / -6), without a fault.
+#[test]
+fn bbs_empty_arguments_are_refused() {
+    for (r, info) in [(bbs(0, 1, 1), -2), (bbs(1, 0, 1), -4), (bbs(1, 1, 0), -6)] {
+        assert!(
+            matches!(r, Err(aocl_error::Error::Status { code, .. }) if code == info),
+            "info {info}: {r:?}"
+        );
+    }
+}

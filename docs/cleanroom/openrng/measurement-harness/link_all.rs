@@ -67,6 +67,11 @@ fn all_openrng_symbols_link() {
         vslsNewAbstractStream as usize,
         openRngGetVersion as usize,
     ];
+    println!(
+        "link_all: {} resolved / {} declared",
+        addrs.iter().filter(|a| **a != 0).count(),
+        addrs.len()
+    );
     assert_eq!(addrs.len(), 60);
     assert!(addrs.iter().all(|a| *a != 0));
 }
