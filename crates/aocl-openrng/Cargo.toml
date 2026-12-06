@@ -15,8 +15,8 @@ categories = ["api-bindings", "science"]
 keywords = ["aocl", "amd", "openrng", "rng", "random"]
 
 [dependencies]
-aocl-openrng-sys = { version = "0.8", path = "../aocl-openrng-sys" }
-aocl-error = { version = "0.8", path = "../aocl-error" }
+aocl-openrng-sys = { version = "0.9", path = "../aocl-openrng-sys" }
+aocl-error = { version = "0.9", path = "../aocl-error" }
 
 [features]
 default = []
