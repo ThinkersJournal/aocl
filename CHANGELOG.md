@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0 - 2026-12-06 (allocated by pm-assist; BREAKING: aocl-crypto new_ccm validates tag_len)
+
+- **BREAKING: `aocl-crypto` `Aead::new_ccm` validates `tag_len`**: it must be even and in 4..=16, else `Error::InvalidArgument`. `new_ccm` now refuses odd tag lengths (CCM allows only even tag lengths 4 to 16 bytes: NIST SP 800-38C, Appendix A; AOCL's own documentation not read). Earlier versions accepted `tag_len` 5 (run on 0.2.28 and 0.8.0): in 0.8.0, and in 0.7.0 by source reading (same `aead.rs`), no tag could be obtained afterwards; in 0.2.28, and by source reading in the other yanked versions up to 0.6.11 that have `new_ccm`, a 4-byte tag was returned for the 5 requested. Other odd lengths behaved the same in an earlier probe of 0.6.11, not run on the published crates. Measured on Windows with the installed AOCL; Linux not measured. Test `new_ccm_validates_tag_len`.
+
 ## 0.8.2 - 2026-12-05 (allocated by pm-assist; tooling and measurement only)
 
 - `tools/link-all-crates.py` and its 2026-11-27 report and results across all crates; the self-hosted workflow runs it. No library code changed.

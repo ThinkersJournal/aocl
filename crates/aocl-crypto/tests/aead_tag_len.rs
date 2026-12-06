@@ -63,3 +63,15 @@ fn aead_tag_length_follows_new_ccm() {
     ));
     e.get_tag(&mut [0u8; 8]).unwrap();
 }
+
+#[test]
+fn new_ccm_validates_tag_len() {
+    for n in (0..=18).chain([32, usize::MAX]) {
+        let got = Aead::new_ccm(&KEY, &NONCE, 32, n);
+        if (4..=16).contains(&n) && n % 2 == 0 {
+            assert!(got.is_ok(), "tag_len {n}");
+        } else {
+            assert!(matches!(got, Err(Error::InvalidArgument(_))), "tag_len {n}");
+        }
+    }
+}
