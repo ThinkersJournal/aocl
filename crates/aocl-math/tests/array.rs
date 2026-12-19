@@ -28,3 +28,30 @@ fn length_mismatch_is_rejected_before_the_library() {
     assert!(array::exp(&[1.0, 2.0, 3.0], &mut dst).is_err());
     assert!(array::mul(&[1.0], &[1.0, 2.0], &mut [0.0]).is_err());
 }
+
+#[test]
+fn second_batch_matches_scalar() {
+    let x = [0.5f64, 1.0, 2.0, 8.0];
+    let y = [3.0f64, 0.25, 2.0, 1.0];
+    let mut d = [0.0f64; 4];
+    aocl_math::array::sub(&x, &y, &mut d).unwrap();
+    for i in 0..4 {
+        assert_eq!(d[i], x[i] - y[i]);
+    }
+    aocl_math::array::fmax(&x, &y, &mut d).unwrap();
+    for i in 0..4 {
+        assert_eq!(d[i], x[i].max(y[i]));
+    }
+    aocl_math::array::pow(&x, &y, &mut d).unwrap();
+    for i in 0..4 {
+        assert!((d[i] - x[i].powf(y[i])).abs() <= 1e-12 * x[i].powf(y[i]).abs());
+    }
+    aocl_math::array::cbrt(&x, &mut d).unwrap();
+    for i in 0..4 {
+        assert!((d[i] - x[i].cbrt()).abs() <= 1e-12 * x[i].cbrt().abs());
+    }
+    aocl_math::array::log10(&x, &mut d).unwrap();
+    for i in 0..4 {
+        assert!((d[i] - x[i].log10()).abs() <= 1e-12);
+    }
+}
