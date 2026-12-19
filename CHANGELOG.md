@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.5 - 2026-12-19 (allocated by pm-assist; additive)
+
+- **Added:** `aocl-math` safe slice wrappers for 16 more `amd_vrda_`/`amd_vrsa_` array functions (ROADMAP row 8).
+
 ## 0.9.4 - 2026-12-19 (allocated by pm-assist; additive)
 
 - **Added:** `aocl-math` safe slice wrappers for the `amd_vrda_`/`amd_vrsa_` array functions (22 wrappers), with tests.
