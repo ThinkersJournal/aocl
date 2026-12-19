@@ -6,7 +6,10 @@ fn exp_matches_scalar_within_tolerance() {
     let mut dst = vec![0.0; src.len()];
     array::exp(&src, &mut dst).unwrap();
     for (x, y) in src.iter().zip(&dst) {
-        assert!((y - aocl_math::exp(*x)).abs() <= 1e-12 * y.abs().max(1.0), "{x}: {y}");
+        assert!(
+            (y - aocl_math::exp(*x)).abs() <= 1e-12 * y.abs().max(1.0),
+            "{x}: {y}"
+        );
     }
 }
 
