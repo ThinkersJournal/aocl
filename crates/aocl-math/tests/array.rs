@@ -1,0 +1,30 @@
+use aocl_math::array;
+
+#[test]
+fn exp_matches_scalar_within_tolerance() {
+    let src: Vec<f64> = (0..37).map(|i| i as f64 * 0.1 - 1.5).collect();
+    let mut dst = vec![0.0; src.len()];
+    array::exp(&src, &mut dst).unwrap();
+    for (x, y) in src.iter().zip(&dst) {
+        assert!(
+            (y - aocl_math::exp(*x)).abs() <= 1e-12 * y.abs().max(1.0),
+            "{x}: {y}"
+        );
+    }
+}
+
+#[test]
+fn f32_add_and_empty() {
+    let (a, b) = ([1.0f32, 2.0, 3.0], [10.0f32, 20.0, 30.0]);
+    let mut c = [0.0f32; 3];
+    array::addf(&a, &b, &mut c).unwrap();
+    assert_eq!(c, [11.0, 22.0, 33.0]);
+    array::sin(&[], &mut []).unwrap();
+}
+
+#[test]
+fn length_mismatch_is_rejected_before_the_library() {
+    let mut dst = [0.0f64; 2];
+    assert!(array::exp(&[1.0, 2.0, 3.0], &mut dst).is_err());
+    assert!(array::mul(&[1.0], &[1.0, 2.0], &mut [0.0]).is_err());
+}

@@ -1,0 +1,101 @@
+//! Array-form (vector) AOCL-LibM entry points: `amd_vrda_*` (f64) and `amd_vrsa_*` (f32).
+//!
+//! Each function takes input and output slices of equal length and returns
+//! `Error::InvalidArgument` on a length mismatch or a length above `c_int::MAX`;
+//! nothing reaches the library in either case. The sys declarations come from the
+//! AOCL API Guide (see `aocl-math-sys`).
+
+use crate::sys;
+use crate::{Error, Result};
+
+fn len_of(n: usize, what: &str) -> Result<std::os::raw::c_int> {
+    std::os::raw::c_int::try_from(n)
+        .map_err(|_| Error::InvalidArgument(format!("{what}: length {n} exceeds c_int::MAX")))
+}
+
+fn same(name: &str, lens: &[usize]) -> Result<std::os::raw::c_int> {
+    if lens.iter().any(|&l| l != lens[0]) {
+        return Err(Error::InvalidArgument(format!(
+            "{name}: slice lengths differ: {lens:?}"
+        )));
+    }
+    len_of(lens[0], name)
+}
+
+macro_rules! unary {
+    ($($(#[$m:meta])* $name:ident: $t:ty => $sys:ident;)*) => {$(
+        $(#[$m])*
+        pub fn $name(src: &[$t], dst: &mut [$t]) -> Result<()> {
+            let n = same(stringify!($name), &[src.len(), dst.len()])?;
+            // SAFETY: both slices are valid for `n` elements (lengths checked equal, n <= c_int::MAX).
+            unsafe { sys::$sys(n, src.as_ptr(), dst.as_mut_ptr()) };
+            Ok(())
+        }
+    )*};
+}
+
+macro_rules! binary {
+    ($($(#[$m:meta])* $name:ident: $t:ty => $sys:ident;)*) => {$(
+        $(#[$m])*
+        pub fn $name(lhs: &[$t], rhs: &[$t], dst: &mut [$t]) -> Result<()> {
+            let n = same(stringify!($name), &[lhs.len(), rhs.len(), dst.len()])?;
+            // SAFETY: all three slices are valid for `n` elements.
+            unsafe { sys::$sys(n, lhs.as_ptr(), rhs.as_ptr(), dst.as_mut_ptr()) };
+            Ok(())
+        }
+    )*};
+}
+
+unary! {
+    /// `dst[i] = sin(src[i])`.
+    sin: f64 => amd_vrda_sin;
+    /// `dst[i] = sinf(src[i])`.
+    sinf: f32 => amd_vrsa_sinf;
+    /// `dst[i] = cos(src[i])`.
+    cos: f64 => amd_vrda_cos;
+    /// `dst[i] = cosf(src[i])`.
+    cosf: f32 => amd_vrsa_cosf;
+    /// `dst[i] = tan(src[i])`.
+    tan: f64 => amd_vrda_tan;
+    /// `dst[i] = tanf(src[i])`.
+    tanf: f32 => amd_vrsa_tanf;
+    /// `dst[i] = tanh(src[i])`.
+    tanh: f64 => amd_vrda_tanh;
+    /// `dst[i] = tanhf(src[i])`.
+    tanhf: f32 => amd_vrsa_tanhf;
+    /// `dst[i] = exp(src[i])`.
+    exp: f64 => amd_vrda_exp;
+    /// `dst[i] = expf(src[i])`.
+    expf: f32 => amd_vrsa_expf;
+    /// `dst[i] = exp2(src[i])`.
+    exp2: f64 => amd_vrda_exp2;
+    /// `dst[i] = exp2f(src[i])`.
+    exp2f: f32 => amd_vrsa_exp2f;
+    /// `dst[i] = log(src[i])`.
+    log: f64 => amd_vrda_log;
+    /// `dst[i] = logf(src[i])`.
+    logf: f32 => amd_vrsa_logf;
+    /// `dst[i] = log2(src[i])`.
+    log2: f64 => amd_vrda_log2;
+    /// `dst[i] = log2f(src[i])`.
+    log2f: f32 => amd_vrsa_log2f;
+    /// `dst[i] = sqrt(src[i])`.
+    sqrt: f64 => amd_vrda_sqrt;
+    /// `dst[i] = sqrtf(src[i])`.
+    sqrtf: f32 => amd_vrsa_sqrtf;
+    /// `dst[i] = erf(src[i])`.
+    erf: f64 => amd_vrda_erf;
+    /// `dst[i] = erff(src[i])`.
+    erff: f32 => amd_vrsa_erff;
+}
+
+binary! {
+    /// `dst[i] = lhs[i] + rhs[i]`.
+    add: f64 => amd_vrda_add;
+    /// `dst[i] = lhs[i] + rhs[i]` (single precision).
+    addf: f32 => amd_vrsa_addf;
+    /// `dst[i] = lhs[i] * rhs[i]`.
+    mul: f64 => amd_vrda_mul;
+    /// `dst[i] = lhs[i] * rhs[i]` (single precision).
+    mulf: f32 => amd_vrsa_mulf;
+}

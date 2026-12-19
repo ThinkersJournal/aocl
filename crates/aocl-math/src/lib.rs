@@ -19,6 +19,8 @@
 
 pub use aocl_error::{Error, Result};
 use aocl_math_sys as sys;
+
+pub mod array;
 pub use aocl_types::{Complex32, Complex64};
 
 use std::ffi::CString;
