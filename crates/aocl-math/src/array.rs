@@ -87,6 +87,26 @@ unary! {
     erf: f64 => amd_vrda_erf;
     /// `dst[i] = erff(src[i])`.
     erff: f32 => amd_vrsa_erff;
+    /// `dst[i] = log10(src[i])`.
+    log10: f64 => amd_vrda_log10;
+    /// `dst[i] = log10f(src[i])`.
+    log10f: f32 => amd_vrsa_log10f;
+    /// `dst[i] = log1p(src[i])`.
+    log1p: f64 => amd_vrda_log1p;
+    /// `dst[i] = log1pf(src[i])`.
+    log1pf: f32 => amd_vrsa_log1pf;
+    /// `dst[i] = expm1(src[i])`.
+    expm1: f64 => amd_vrda_expm1;
+    /// `dst[i] = expm1f(src[i])`.
+    expm1f: f32 => amd_vrsa_expm1f;
+    /// `dst[i] = exp10(src[i])`.
+    exp10: f64 => amd_vrda_exp10;
+    /// `dst[i] = exp10f(src[i])`.
+    exp10f: f32 => amd_vrsa_exp10f;
+    /// `dst[i] = cbrt(src[i])`.
+    cbrt: f64 => amd_vrda_cbrt;
+    /// `dst[i] = cbrtf(src[i])`.
+    cbrtf: f32 => amd_vrsa_cbrtf;
 }
 
 binary! {
@@ -98,4 +118,16 @@ binary! {
     mul: f64 => amd_vrda_mul;
     /// `dst[i] = lhs[i] * rhs[i]` (single precision).
     mulf: f32 => amd_vrsa_mulf;
+    /// `dst[i] = lhs[i] - rhs[i]`.
+    sub: f64 => amd_vrda_sub;
+    /// Single-precision `sub`.
+    subf: f32 => amd_vrsa_subf;
+    /// `dst[i] = lhs[i].powf(rhs[i])`.
+    pow: f64 => amd_vrda_pow;
+    /// Single-precision `pow`.
+    powf: f32 => amd_vrsa_powf;
+    /// `dst[i] = fmax(lhs[i], rhs[i])`.
+    fmax: f64 => amd_vrda_fmax;
+    /// Single-precision `fmax`.
+    fmaxf: f32 => amd_vrsa_fmaxf;
 }
