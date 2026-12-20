@@ -6141,6 +6141,152 @@ pub fn slasrt(id: u8, d: &mut [f32]) -> Result<()> {
 //   Tests
 // =========================================================================
 
+// ----- symmetric tridiagonal eigenproblems and banded positive-definite solve (ROADMAP row 8) -----
+/// What the symmetric-tridiagonal eigen routines (`steqr`, `stedc`) do with eigenvectors.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TridiagVectors {
+    /// Eigenvalues only; `z` is not referenced.
+    None,
+    /// `z` holds an orthogonal matrix on entry (from a prior reduction) and the updated product on exit.
+    Update,
+    /// `z` is set to the identity, so on exit it holds the eigenvectors of the tridiagonal matrix.
+    Identity,
+}
+
+impl TridiagVectors {
+    fn raw(self) -> c_char {
+        match self {
+            TridiagVectors::None => b'N' as c_char,
+            TridiagVectors::Update => b'V' as c_char,
+            TridiagVectors::Identity => b'I' as c_char,
+        }
+    }
+}
+
+fn check_tridiag(
+    what: &str,
+    compz: TridiagVectors,
+    n: usize,
+    d: usize,
+    e: usize,
+    ldz: usize,
+    zlen: usize,
+) -> Result<()> {
+    check_vec(&format!("{what}: d"), d, n)?;
+    check_vec(&format!("{what}: e"), e, n.saturating_sub(1))?;
+    if compz != TridiagVectors::None {
+        check_matrix(&format!("{what}: Z"), Layout::RowMajor, n, n, ldz, zlen)?;
+    }
+    Ok(())
+}
+
+macro_rules! tridiag_real {
+    ($t:ty, $sterf:ident, $steqr:ident, $stedc:ident, $sterf_f:ident, $steqr_f:ident, $stedc_f:ident) => {
+        /// Eigenvalues of a symmetric tridiagonal matrix (diagonal `d`, off-diagonal `e`, length `n - 1`), ascending in `d` on exit.
+        pub fn $sterf_f(n: usize, d: &mut [$t], e: &mut [$t]) -> Result<()> {
+            check_tridiag("sterf", TridiagVectors::None, n, d.len(), e.len(), 1, 0)?;
+            lapack_call!("lapack", $sterf, n as Int, d.as_mut_ptr(), e.as_mut_ptr())
+        }
+        /// Eigenvalues (and optionally vectors) of a symmetric tridiagonal matrix by implicit QL/QR; `d` ascending on exit.
+        pub fn $steqr_f(
+            compz: TridiagVectors,
+            n: usize,
+            d: &mut [$t],
+            e: &mut [$t],
+            z: &mut [$t],
+            ldz: usize,
+        ) -> Result<()> {
+            check_tridiag("steqr", compz, n, d.len(), e.len(), ldz, z.len())?;
+            lapack_call!(
+                "lapack",
+                $steqr,
+                ROW_MAJOR,
+                compz.raw(),
+                n as Int,
+                d.as_mut_ptr(),
+                e.as_mut_ptr(),
+                z.as_mut_ptr(),
+                ldz as Int
+            )
+        }
+        /// As `steqr`, by divide and conquer.
+        pub fn $stedc_f(
+            compz: TridiagVectors,
+            n: usize,
+            d: &mut [$t],
+            e: &mut [$t],
+            z: &mut [$t],
+            ldz: usize,
+        ) -> Result<()> {
+            check_tridiag("stedc", compz, n, d.len(), e.len(), ldz, z.len())?;
+            lapack_call!(
+                "lapack",
+                $stedc,
+                ROW_MAJOR,
+                compz.raw(),
+                n as Int,
+                d.as_mut_ptr(),
+                e.as_mut_ptr(),
+                z.as_mut_ptr(),
+                ldz as Int
+            )
+        }
+    };
+}
+tridiag_real!(
+    f64,
+    LAPACKE_dsterf,
+    LAPACKE_dsteqr,
+    LAPACKE_dstedc,
+    dsterf,
+    dsteqr,
+    dstedc
+);
+tridiag_real!(
+    f32,
+    LAPACKE_ssterf,
+    LAPACKE_ssteqr,
+    LAPACKE_sstedc,
+    ssterf,
+    ssteqr,
+    sstedc
+);
+
+macro_rules! pbsv_real {
+    ($t:ty, $sys:ident, $name:ident) => {
+        /// Solve `A · X = B` for symmetric positive-definite band `A` with `kd` super- or sub-diagonals (row-major; `ab` is
+        /// `(kd + 1) x n` with leading dimension `ldab >= n`, `b` is `n x nrhs`).
+        pub fn $name(
+            uplo: Uplo,
+            n: usize,
+            kd: usize,
+            nrhs: usize,
+            ab: &mut [$t],
+            ldab: usize,
+            b: &mut [$t],
+            ldb: usize,
+        ) -> Result<()> {
+            check_matrix("pbsv: AB", Layout::RowMajor, kd + 1, n, ldab, ab.len())?;
+            check_matrix("pbsv: B", Layout::RowMajor, n, nrhs, ldb, b.len())?;
+            lapack_call!(
+                "lapack",
+                $sys,
+                ROW_MAJOR,
+                uplo_char(uplo),
+                n as Int,
+                kd as Int,
+                nrhs as Int,
+                ab.as_mut_ptr(),
+                ldab as Int,
+                b.as_mut_ptr(),
+                ldb as Int
+            )
+        }
+    };
+}
+pbsv_real!(f64, LAPACKE_dpbsv, dpbsv);
+pbsv_real!(f32, LAPACKE_spbsv, spbsv);
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -6388,5 +6534,53 @@ mod tests {
         assert_eq!(rank, 2);
         approx(b[0], 1.0, 1e-10);
         approx(b[1], 2.0, 1e-10);
+    }
+
+    #[test]
+    fn tridiag_eigenvalues_and_vectors() {
+        let r2 = 2.0_f64.sqrt();
+        let want = [2.0 - r2, 2.0, 2.0 + r2];
+        let mut d = [2.0_f64, 2.0, 2.0];
+        let mut e = [1.0_f64, 1.0];
+        dsterf(3, &mut d, &mut e).unwrap();
+        for i in 0..3 {
+            approx(d[i], want[i], 1e-12);
+        }
+        for f in [dsteqr, dstedc] {
+            let mut d = [2.0_f64, 2.0, 2.0];
+            let mut e = [1.0_f64, 1.0];
+            let mut z = [0.0_f64; 9];
+            f(TridiagVectors::Identity, 3, &mut d, &mut e, &mut z, 3).unwrap();
+            for i in 0..3 {
+                approx(d[i], want[i], 1e-12);
+            }
+            // each column of z is a unit vector
+            for c in 0..3 {
+                let n2: f64 = (0..3).map(|r| z[r * 3 + c] * z[r * 3 + c]).sum();
+                approx(n2, 1.0, 1e-12);
+            }
+        }
+        let mut d = [2.0_f32, 2.0, 2.0];
+        let mut e = [1.0_f32, 1.0];
+        ssterf(3, &mut d, &mut e).unwrap();
+        approx(d[1] as f64, 2.0, 1e-5);
+        // short buffers are refused, not read past
+        assert!(dsterf(3, &mut [2.0; 2], &mut [1.0; 2]).is_err());
+        assert!(dsterf(3, &mut [2.0; 3], &mut [1.0; 1]).is_err());
+    }
+
+    #[test]
+    fn pbsv_tridiagonal_spd() {
+        let mut ab = [0.0_f64, 1.0, 1.0, 2.0, 2.0, 2.0];
+        let mut b = [3.0_f64, 4.0, 3.0];
+        dpbsv(Uplo::Upper, 3, 1, 1, &mut ab, 3, &mut b, 1).unwrap();
+        for v in &b {
+            approx(*v, 1.0, 1e-12);
+        }
+        let mut ab = [0.0_f32, 1.0, 1.0, 2.0, 2.0, 2.0];
+        let mut b = [3.0_f32, 4.0, 3.0];
+        spbsv(Uplo::Upper, 3, 1, 1, &mut ab, 3, &mut b, 1).unwrap();
+        approx(b[1] as f64, 1.0, 1e-5);
+        assert!(dpbsv(Uplo::Upper, 3, 1, 1, &mut [0.0; 5], 3, &mut [0.0; 3], 1).is_err());
     }
 }
