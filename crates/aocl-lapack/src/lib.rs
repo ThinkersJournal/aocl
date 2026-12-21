@@ -6287,6 +6287,137 @@ macro_rules! pbsv_real {
 pbsv_real!(f64, LAPACKE_dpbsv, dpbsv);
 pbsv_real!(f32, LAPACKE_spbsv, spbsv);
 
+/// Balancing job for `gebal`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BalanceJob {
+    /// No balancing (`ilo = 1`, `ihi = n`, `scale = 1`).
+    None,
+    /// Permute only.
+    Permute,
+    /// Scale only.
+    Scale,
+    /// Permute and scale.
+    Both,
+}
+
+impl BalanceJob {
+    fn raw(self) -> c_char {
+        match self {
+            BalanceJob::None => b'N' as c_char,
+            BalanceJob::Permute => b'P' as c_char,
+            BalanceJob::Scale => b'S' as c_char,
+            BalanceJob::Both => b'B' as c_char,
+        }
+    }
+}
+
+macro_rules! balance_real {
+    ($t:ty, $gebal:ident, $hseqr:ident, $lauum:ident, $gebal_f:ident, $hseqr_f:ident, $lauum_f:ident) => {
+        /// Balance a general matrix before an eigen solve. Returns `(ilo, ihi)` (1-based); `scale` (length `n`) receives the
+        /// permutation and scaling factors.
+        pub fn $gebal_f(
+            job: BalanceJob,
+            n: usize,
+            a: &mut [$t],
+            lda: usize,
+            scale: &mut [$t],
+        ) -> Result<(Int, Int)> {
+            check_matrix("gebal: A", Layout::RowMajor, n, n, lda, a.len())?;
+            check_vec("gebal: scale", scale.len(), n)?;
+            let (mut ilo, mut ihi): (Int, Int) = (0, 0);
+            lapack_call!(
+                "lapack",
+                $gebal,
+                ROW_MAJOR,
+                job.raw(),
+                n as Int,
+                a.as_mut_ptr(),
+                lda as Int,
+                &mut ilo,
+                &mut ihi,
+                scale.as_mut_ptr()
+            )?;
+            Ok((ilo, ihi))
+        }
+        /// Eigenvalues (`schur = false`) or the Schur form (`schur = true`) of an upper Hessenberg matrix `h`; `ilo`/`ihi` are
+        /// 1-based, as from `gebal`/`gehrd`. `wr`/`wi` (length `n`) receive the eigenvalues; `z` is referenced only when
+        /// `compz` is not `None`.
+        pub fn $hseqr_f(
+            schur: bool,
+            compz: TridiagVectors,
+            n: usize,
+            ilo: Int,
+            ihi: Int,
+            h: &mut [$t],
+            ldh: usize,
+            wr: &mut [$t],
+            wi: &mut [$t],
+            z: &mut [$t],
+            ldz: usize,
+        ) -> Result<()> {
+            check_matrix("hseqr: H", Layout::RowMajor, n, n, ldh, h.len())?;
+            check_vec("hseqr: wr", wr.len(), n)?;
+            check_vec("hseqr: wi", wi.len(), n)?;
+            if compz != TridiagVectors::None {
+                check_matrix("hseqr: Z", Layout::RowMajor, n, n, ldz, z.len())?;
+            }
+            if n > 0 && (ilo < 1 || ihi < ilo || ihi as usize > n) {
+                return Err(Error::InvalidArgument(format!(
+                    "hseqr: need 1 <= ilo <= ihi <= n, got ilo={ilo} ihi={ihi} n={n}"
+                )));
+            }
+            let job = if schur { b'S' } else { b'E' } as c_char;
+            lapack_call!(
+                "lapack",
+                $hseqr,
+                ROW_MAJOR,
+                job,
+                compz.raw(),
+                n as Int,
+                ilo,
+                ihi,
+                h.as_mut_ptr(),
+                ldh as Int,
+                wr.as_mut_ptr(),
+                wi.as_mut_ptr(),
+                z.as_mut_ptr(),
+                ldz as Int
+            )
+        }
+        /// Compute `U · Uᴴ` (`Lower`: `L · Lᴴ`) for the triangular factor stored in `a`, in place.
+        pub fn $lauum_f(uplo: Uplo, n: usize, a: &mut [$t], lda: usize) -> Result<()> {
+            check_matrix("lauum: A", Layout::RowMajor, n, n, lda, a.len())?;
+            lapack_call!(
+                "lapack",
+                $lauum,
+                ROW_MAJOR,
+                uplo_char(uplo),
+                n as Int,
+                a.as_mut_ptr(),
+                lda as Int
+            )
+        }
+    };
+}
+balance_real!(
+    f64,
+    LAPACKE_dgebal,
+    LAPACKE_dhseqr,
+    LAPACKE_dlauum,
+    dgebal,
+    dhseqr,
+    dlauum
+);
+balance_real!(
+    f32,
+    LAPACKE_sgebal,
+    LAPACKE_shseqr,
+    LAPACKE_slauum,
+    sgebal,
+    shseqr,
+    slauum
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -6582,5 +6713,71 @@ mod tests {
         spbsv(Uplo::Upper, 3, 1, 1, &mut ab, 3, &mut b, 1).unwrap();
         approx(b[1] as f64, 1.0, 1e-5);
         assert!(dpbsv(Uplo::Upper, 3, 1, 1, &mut [0.0; 5], 3, &mut [0.0; 3], 1).is_err());
+    }
+
+    #[test]
+    fn hessenberg_eigenvalues_lauum_gebal() {
+        // upper triangular H: eigenvalues are the diagonal
+        let mut h = [1.0_f64, 2.0, 3.0, 0.0, 4.0, 5.0, 0.0, 0.0, 6.0];
+        let (mut wr, mut wi, mut z) = ([0.0; 3], [0.0; 3], [0.0; 9]);
+        dhseqr(
+            false,
+            TridiagVectors::None,
+            3,
+            1,
+            3,
+            &mut h,
+            3,
+            &mut wr,
+            &mut wi,
+            &mut z,
+            3,
+        )
+        .unwrap();
+        for (w, v) in wr.iter().zip([1.0, 4.0, 6.0]) {
+            approx(*w, v, 1e-12);
+        }
+        assert!(dhseqr(
+            false,
+            TridiagVectors::None,
+            3,
+            0,
+            3,
+            &mut h,
+            3,
+            &mut wr,
+            &mut wi,
+            &mut z,
+            3
+        )
+        .is_err());
+        assert!(dhseqr(
+            false,
+            TridiagVectors::None,
+            3,
+            1,
+            3,
+            &mut h,
+            3,
+            &mut [0.0; 2],
+            &mut wi,
+            &mut z,
+            3
+        )
+        .is_err());
+        // U = [[1,2],[0,3]]: U*U^T = [[5,6],[6,9]] (upper triangle stored)
+        let mut u = [1.0_f64, 2.0, 0.0, 3.0];
+        dlauum(Uplo::Upper, 2, &mut u, 2).unwrap();
+        approx(u[0], 5.0, 1e-12);
+        approx(u[1], 6.0, 1e-12);
+        approx(u[3], 9.0, 1e-12);
+        // balancing a diagonal matrix leaves it alone
+        let mut a = [1.0_f32, 0.0, 0.0, 2.0];
+        let mut sc = [0.0_f32; 2];
+        let (ilo, ihi) = sgebal(BalanceJob::Both, 2, &mut a, 2, &mut sc).unwrap();
+        assert!(1 <= ilo && ilo <= ihi.max(1) && ihi <= 2);
+        approx(a[0] as f64, 1.0, 1e-6);
+        approx(a[3] as f64, 2.0, 1e-6);
+        assert!(sgebal(BalanceJob::Both, 2, &mut a, 2, &mut [0.0; 1]).is_err());
     }
 }
