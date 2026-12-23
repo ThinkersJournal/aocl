@@ -107,6 +107,42 @@ unary! {
     cbrt: f64 => amd_vrda_cbrt;
     /// `dst[i] = cbrtf(src[i])`.
     cbrtf: f32 => amd_vrsa_cbrtf;
+    /// `dst[i] = acos(src[i])`.
+    acos: f64 => amd_vrda_acos;
+    /// `dst[i] = acosf(src[i])`.
+    acosf: f32 => amd_vrsa_acosf;
+    /// `dst[i] = asin(src[i])`.
+    asin: f64 => amd_vrda_asin;
+    /// `dst[i] = asinf(src[i])`.
+    asinf: f32 => amd_vrsa_asinf;
+    /// `dst[i] = atan(src[i])`.
+    atan: f64 => amd_vrda_atan;
+    /// `dst[i] = atanf(src[i])`.
+    atanf: f32 => amd_vrsa_atanf;
+    /// `dst[i] = cosh(src[i])`.
+    cosh: f64 => amd_vrda_cosh;
+    /// `dst[i] = coshf(src[i])`.
+    coshf: f32 => amd_vrsa_coshf;
+    /// `dst[i] = erfc(src[i])`.
+    erfc: f64 => amd_vrda_erfc;
+    /// `dst[i] = erfcf(src[i])`.
+    erfcf: f32 => amd_vrsa_erfcf;
+    /// `dst[i] = fabs(src[i])`.
+    fabs: f64 => amd_vrda_fabs;
+    /// `dst[i] = fabsf(src[i])`.
+    fabsf: f32 => amd_vrsa_fabsf;
+    /// `dst[i] = round(src[i])`.
+    round: f64 => amd_vrda_round;
+    /// `dst[i] = roundf(src[i])`.
+    roundf: f32 => amd_vrsa_roundf;
+    /// `dst[i] = erfinv(src[i])` (double precision only in AOCL-LibM).
+    erfinv: f64 => amd_vrda_erfinv;
+    /// `dst[i] = erfcinv(src[i])` (double precision only in AOCL-LibM).
+    erfcinv: f64 => amd_vrda_erfcinv;
+    /// `dst[i] = cdfnorm(src[i])` (double precision only in AOCL-LibM).
+    cdfnorm: f64 => amd_vrda_cdfnorm;
+    /// `dst[i] = cdfnorminv(src[i])` (double precision only in AOCL-LibM).
+    cdfnorminv: f64 => amd_vrda_cdfnorminv;
 }
 
 binary! {
@@ -118,6 +154,14 @@ binary! {
     mul: f64 => amd_vrda_mul;
     /// `dst[i] = lhs[i] * rhs[i]` (single precision).
     mulf: f32 => amd_vrsa_mulf;
+    /// `dst[i] = div(lhs[i], rhs[i])`.
+    div: f64 => amd_vrda_div;
+    /// Single-precision `div`.
+    divf: f32 => amd_vrsa_divf;
+    /// `dst[i] = fmin(lhs[i], rhs[i])`.
+    fmin: f64 => amd_vrda_fmin;
+    /// Single-precision `fmin`.
+    fminf: f32 => amd_vrsa_fminf;
     /// `dst[i] = lhs[i] - rhs[i]`.
     sub: f64 => amd_vrda_sub;
     /// Single-precision `sub`.
