@@ -91,7 +91,18 @@ impl Aead {
     ///   SIV uses two AES keys internally)
     /// - ChaCha20-Poly1305: exactly 32 bytes
     pub fn new(mode: Mode, key: &[u8], iv: &[u8]) -> Result<Self> {
-        let key_len_bits = (key.len() as u64).saturating_mul(8);
+        // AES-SIV takes two AES keys: the library is given the AES key size, half the key length.
+        let key_len_bits = if matches!(mode, Mode::AesSiv) {
+            if !matches!(key.len(), 32 | 48 | 64) {
+                return Err(Error::InvalidArgument(format!(
+                    "AES-SIV key must be 32, 48 or 64 bytes, got {}",
+                    key.len()
+                )));
+            }
+            (key.len() as u64 / 2).saturating_mul(8)
+        } else {
+            (key.len() as u64).saturating_mul(8)
+        };
         let context_size = unsafe { sys::alcp_cipher_aead_context_size() } as usize;
         if context_size == 0 {
             return Err(Error::AllocationFailed("crypto"));
