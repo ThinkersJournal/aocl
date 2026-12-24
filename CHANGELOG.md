@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.0 - 2026-12-24 (allocated by pm-assist; BREAKING)
+
+- **Fixed, Breaking:** AES-SIV accepts 32-, 48- and 64-byte keys and reads only the key it is given; SIV output for a given key changes on upgrade.
+
 ## 0.9.6 - 2026-12-23 (allocated by pm-assist; additive)
 
 - **Added:** `aocl-lapack` safe wrappers (ROADMAP row 8 batches 1-2), with tests.
