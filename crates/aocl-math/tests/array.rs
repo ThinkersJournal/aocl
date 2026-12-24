@@ -55,3 +55,31 @@ fn second_batch_matches_scalar() {
         assert!((d[i] - x[i].log10()).abs() <= 1e-12);
     }
 }
+
+#[test]
+fn third_batch_matches_scalar() {
+    let x = [0.1f64, 0.25, 0.5, 0.9];
+    let y = [2.0f64, 4.0, 0.5, 3.0];
+    let mut d = [0.0f64; 4];
+    aocl_math::array::div(&x, &y, &mut d).unwrap();
+    for i in 0..4 {
+        assert!((d[i] - x[i] / y[i]).abs() <= 1e-15);
+    }
+    aocl_math::array::fmin(&x, &y, &mut d).unwrap();
+    for i in 0..4 {
+        assert_eq!(d[i], x[i].min(y[i]));
+    }
+    aocl_math::array::atan(&x, &mut d).unwrap();
+    for i in 0..4 {
+        assert!((d[i] - x[i].atan()).abs() <= 1e-12);
+    }
+    aocl_math::array::cosh(&x, &mut d).unwrap();
+    for i in 0..4 {
+        assert!((d[i] - x[i].cosh()).abs() <= 1e-12);
+    }
+    let neg = [-1.5f64, 2.5, -0.25, 0.0];
+    aocl_math::array::fabs(&neg, &mut d).unwrap();
+    assert_eq!(d, [1.5, 2.5, 0.25, 0.0]);
+    aocl_math::array::round(&neg, &mut d).unwrap();
+    assert_eq!(d, [-2.0, 3.0, -0.0, 0.0]);
+}
