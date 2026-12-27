@@ -4,6 +4,9 @@
 //! `Error::InvalidArgument` on a length mismatch or a length above `c_int::MAX`;
 //! nothing reaches the library in either case. The sys declarations come from the
 //! AOCL API Guide (see `aocl-math-sys`).
+//!
+//! Edge inputs (NaN, infinities, signed zero, out-of-domain values) behave as the
+//! linked AOCL-LibM does; these wrappers do not check or change them.
 
 use crate::sys;
 use crate::{Error, Result};
