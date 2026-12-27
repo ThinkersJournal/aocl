@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.1 - 2026-12-27 (allocated by pm-assist; additive)
+
+- **Added:** `aocl-math`: a third batch of slice wrappers over the array functions (acos, asin, atan, cosh, erfc, fabs, round, div, fmin, and f64 erfinv, erfcinv, cdfnorm, cdfnorminv), with tests (ROADMAP row 8).
+
 ## 0.10.0 - 2026-12-24 (allocated by pm-assist; BREAKING)
 
 - **Fixed, Breaking:** AES-SIV accepts 32-, 48- and 64-byte keys and reads only the key it is given; SIV output for a given key changes on upgrade.
