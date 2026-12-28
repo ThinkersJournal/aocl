@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.2 - 2026-12-28 (allocated by pm-assist; additive)
+
+- **Added:** `aocl-lapack`: safe wrappers (s, d, c, z) for `trevc`, `ggsvd3`, `gtsvx` and `getrf2`, with tests (ROADMAP row 8). Lockfile: thiserror 2.0.24.
+
 ## 0.10.1 - 2026-12-27 (allocated by pm-assist; additive)
 
 - **Added:** `aocl-math`: a third batch of slice wrappers over the array functions (acos, asin, atan, cosh, erfc, fabs, round, div, fmin, and f64 erfinv, erfcinv, cdfnorm, cdfnorminv), with tests (ROADMAP row 8).
