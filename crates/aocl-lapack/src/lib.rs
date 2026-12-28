@@ -6418,6 +6418,385 @@ balance_real!(
     slauum
 );
 
+// ----- trevc / ggsvd3 / gtsvx / getrf2 -----
+
+/// Which eigenvectors `trevc` computes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EigenSide {
+    /// Right eigenvectors only (`vl` is not referenced).
+    Right,
+    /// Left eigenvectors only (`vr` is not referenced).
+    Left,
+    /// Both.
+    Both,
+}
+
+impl EigenSide {
+    fn raw(self) -> c_char {
+        match self {
+            EigenSide::Right => b'R' as c_char,
+            EigenSide::Left => b'L' as c_char,
+            EigenSide::Both => b'B' as c_char,
+        }
+    }
+}
+
+/// `n x n` checks for the vector blocks `trevc` references.
+fn check_trevc(
+    side: EigenSide,
+    n: usize,
+    t: usize,
+    ldt: usize,
+    vl: usize,
+    ldvl: usize,
+    vr: usize,
+    ldvr: usize,
+) -> Result<()> {
+    check_matrix("trevc: T", Layout::RowMajor, n, n, ldt, t)?;
+    // LAPACKE checks both leading dimensions even for the side it does not reference.
+    if ldvl < n.max(1) || ldvr < n.max(1) {
+        return Err(Error::InvalidArgument(format!(
+            "trevc: ldvl {ldvl} and ldvr {ldvr} must be at least {n}"
+        )));
+    }
+    if side != EigenSide::Right {
+        check_matrix("trevc: VL", Layout::RowMajor, n, n, ldvl, vl)?;
+    }
+    if side != EigenSide::Left {
+        check_matrix("trevc: VR", Layout::RowMajor, n, n, ldvr, vr)?;
+    }
+    Ok(())
+}
+
+macro_rules! trevc_real {
+    ($t:ty, $sys:ident, $name:ident) => {
+        /// All eigenvectors of an upper quasi-triangular (real Schur form) matrix `t`, row-major. `back_transform` multiplies
+        /// them by the Schur vectors already held in `vl`/`vr`. A complex pair takes two columns (real, imaginary part).
+        /// Two adjacent non-zero subdiagonal entries are refused: that is not a Schur form.
+        pub fn $name(
+            side: EigenSide,
+            back_transform: bool,
+            n: usize,
+            t: &[$t],
+            ldt: usize,
+            vl: &mut [$t],
+            ldvl: usize,
+            vr: &mut [$t],
+            ldvr: usize,
+        ) -> Result<()> {
+            check_trevc(side, n, t.len(), ldt, vl.len(), ldvl, vr.len(), ldvr)?;
+            for i in 2..n {
+                if t[i * ldt + i - 1] != 0.0 && t[(i - 1) * ldt + i - 2] != 0.0 {
+                    return Err(Error::InvalidArgument(format!(
+                        "trevc: T is not quasi-triangular at row {i}"
+                    )));
+                }
+            }
+            let howmny = if back_transform { b'B' } else { b'A' } as c_char;
+            let mut m: Int = 0;
+            lapack_call!(
+                "lapack",
+                $sys,
+                ROW_MAJOR,
+                side.raw(),
+                howmny,
+                std::ptr::null_mut(),
+                n as Int,
+                t.as_ptr(),
+                ldt as Int,
+                vl.as_mut_ptr(),
+                ldvl as Int,
+                vr.as_mut_ptr(),
+                ldvr as Int,
+                n as Int,
+                &mut m
+            )
+        }
+    };
+}
+trevc_real!(f64, LAPACKE_dtrevc, dtrevc);
+trevc_real!(f32, LAPACKE_strevc, strevc);
+
+macro_rules! trevc_complex {
+    ($t:ty, $r:ty, $sys:ident, $name:ident) => {
+        /// All eigenvectors of an upper triangular (complex Schur form) matrix `t`, row-major. `back_transform` multiplies them
+        /// by the Schur vectors already held in `vl`/`vr`. `t` is modified during the call and restored.
+        pub fn $name(
+            side: EigenSide,
+            back_transform: bool,
+            n: usize,
+            t: &mut [$t],
+            ldt: usize,
+            vl: &mut [$t],
+            ldvl: usize,
+            vr: &mut [$t],
+            ldvr: usize,
+        ) -> Result<()> {
+            check_trevc(side, n, t.len(), ldt, vl.len(), ldvl, vr.len(), ldvr)?;
+            let howmny = if back_transform { b'B' } else { b'A' } as c_char;
+            let mut m: Int = 0;
+            lapack_call!(
+                "lapack",
+                $sys,
+                ROW_MAJOR,
+                side.raw(),
+                howmny,
+                std::ptr::null(),
+                n as Int,
+                t.as_mut_ptr() as *mut sys::__BindgenComplex<$r>,
+                ldt as Int,
+                vl.as_mut_ptr() as *mut sys::__BindgenComplex<$r>,
+                ldvl as Int,
+                vr.as_mut_ptr() as *mut sys::__BindgenComplex<$r>,
+                ldvr as Int,
+                n as Int,
+                &mut m
+            )
+        }
+    };
+}
+trevc_complex!(Complex64, f64, LAPACKE_ztrevc, ztrevc);
+trevc_complex!(Complex32, f32, LAPACKE_ctrevc, ctrevc);
+
+/// An optional orthogonal factor of `ggsvd3`: job character, pointer and leading dimension.
+fn ggsvd_factor<T>(
+    what: &str,
+    job: u8,
+    order: usize,
+    factor: Option<(&mut [T], usize)>,
+) -> Result<(c_char, *mut T, Int)> {
+    match factor {
+        Some((s, ld)) => {
+            check_matrix(what, Layout::RowMajor, order, order, ld, s.len())?;
+            Ok((job as c_char, s.as_mut_ptr(), ld as Int))
+        }
+        None => Ok((b'N' as c_char, std::ptr::null_mut(), order.max(1) as Int)),
+    }
+}
+
+macro_rules! ggsvd3_impl {
+    ($t:ty, $r:ty, $elem:ty, $sys:ident, $name:ident) => {
+        /// Generalized SVD of the `m x n` matrix `a` and the `p x n` matrix `b` (row-major). `alpha`/`beta` (length `n`) receive
+        /// the singular value pairs; `u` (`m x m`), `v` (`p x p`) and `q` (`n x n`) are computed when given, each with its
+        /// leading dimension. Returns `(k, l)`: `k + l` is the effective numerical rank of `[A; B]`.
+        pub fn $name(
+            m: usize,
+            n: usize,
+            p: usize,
+            a: &mut [$t],
+            lda: usize,
+            b: &mut [$t],
+            ldb: usize,
+            alpha: &mut [$r],
+            beta: &mut [$r],
+            u: Option<(&mut [$t], usize)>,
+            v: Option<(&mut [$t], usize)>,
+            q: Option<(&mut [$t], usize)>,
+        ) -> Result<(Int, Int)> {
+            check_matrix("ggsvd3: A", Layout::RowMajor, m, n, lda, a.len())?;
+            check_matrix("ggsvd3: B", Layout::RowMajor, p, n, ldb, b.len())?;
+            check_vec("ggsvd3: alpha", alpha.len(), n)?;
+            check_vec("ggsvd3: beta", beta.len(), n)?;
+            let (jobu, u, ldu) = ggsvd_factor("ggsvd3: U", b'U', m, u)?;
+            let (jobv, v, ldv) = ggsvd_factor("ggsvd3: V", b'V', p, v)?;
+            let (jobq, q, ldq) = ggsvd_factor("ggsvd3: Q", b'Q', n, q)?;
+            let mut iwork: Vec<Int> = vec![0; n.max(1)];
+            let (mut k, mut l): (Int, Int) = (0, 0);
+            lapack_call!(
+                "lapack",
+                $sys,
+                ROW_MAJOR,
+                jobu,
+                jobv,
+                jobq,
+                m as Int,
+                n as Int,
+                p as Int,
+                &mut k,
+                &mut l,
+                a.as_mut_ptr() as *mut $elem,
+                lda as Int,
+                b.as_mut_ptr() as *mut $elem,
+                ldb as Int,
+                alpha.as_mut_ptr(),
+                beta.as_mut_ptr(),
+                u as *mut $elem,
+                ldu,
+                v as *mut $elem,
+                ldv,
+                q as *mut $elem,
+                ldq,
+                iwork.as_mut_ptr()
+            )?;
+            Ok((k, l))
+        }
+    };
+}
+ggsvd3_impl!(f64, f64, f64, LAPACKE_dggsvd3, dggsvd3);
+ggsvd3_impl!(f32, f32, f32, LAPACKE_sggsvd3, sggsvd3);
+ggsvd3_impl!(
+    Complex64,
+    f64,
+    sys::__BindgenComplex<f64>,
+    LAPACKE_zggsvd3,
+    zggsvd3
+);
+ggsvd3_impl!(
+    Complex32,
+    f32,
+    sys::__BindgenComplex<f32>,
+    LAPACKE_cggsvd3,
+    cggsvd3
+);
+
+/// Condition report of `gtsvx`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Conditioning<R> {
+    /// Estimated reciprocal condition number.
+    pub rcond: R,
+    /// `rcond` is below machine precision: `x` was computed but should not be trusted.
+    pub ill_conditioned: bool,
+}
+
+macro_rules! gtsvx_impl {
+    ($t:ty, $r:ty, $elem:ty, $sys:ident, $name:ident) => {
+        /// Expert tridiagonal solve: solves `op(A) X = B` (row-major `n x nrhs`), with a condition estimate and per-column
+        /// forward (`ferr`) and backward (`berr`) error bounds. With `factored`, `dlf`/`df`/`duf`/`du2`/`ipiv` are inputs
+        /// from an earlier call (and `ipiv` is validated); otherwise they are outputs.
+        pub fn $name(
+            factored: bool,
+            trans: Trans,
+            n: usize,
+            nrhs: usize,
+            dl: &[$t],
+            d: &[$t],
+            du: &[$t],
+            dlf: &mut [$t],
+            df: &mut [$t],
+            duf: &mut [$t],
+            du2: &mut [$t],
+            ipiv: &mut [Int],
+            b: &[$t],
+            ldb: usize,
+            x: &mut [$t],
+            ldx: usize,
+            ferr: &mut [$r],
+            berr: &mut [$r],
+        ) -> Result<Conditioning<$r>> {
+            let off = n.saturating_sub(1);
+            check_vec("gtsvx: dl", dl.len(), off)?;
+            check_vec("gtsvx: d", d.len(), n)?;
+            check_vec("gtsvx: du", du.len(), off)?;
+            check_vec("gtsvx: dlf", dlf.len(), off)?;
+            check_vec("gtsvx: df", df.len(), n)?;
+            check_vec("gtsvx: duf", duf.len(), off)?;
+            check_vec("gtsvx: du2", du2.len(), n.saturating_sub(2))?;
+            check_vec("gtsvx: ipiv", ipiv.len(), n)?;
+            check_matrix("gtsvx: B", Layout::RowMajor, n, nrhs, ldb, b.len())?;
+            check_matrix("gtsvx: X", Layout::RowMajor, n, nrhs, ldx, x.len())?;
+            check_vec("gtsvx: ferr", ferr.len(), nrhs)?;
+            check_vec("gtsvx: berr", berr.len(), nrhs)?;
+            if factored {
+                // the factorization only ever interchanges row i with row i or i + 1 (1-based)
+                for (i, &piv) in ipiv[..n].iter().enumerate() {
+                    let row = i as Int + 1;
+                    if piv != row && !(piv == row + 1 && i + 1 < n) {
+                        return Err(Error::InvalidArgument(format!(
+                            "gtsvx: ipiv[{i}] = {piv} is not a gttrf pivot"
+                        )));
+                    }
+                }
+            }
+            let fact = if factored { b'F' } else { b'N' } as c_char;
+            let mut rcond: $r = 0.0;
+            // SAFETY: every array was checked against the length the routine reads or writes, and supplied pivots are in range.
+            let info = unsafe {
+                sys::$sys(
+                    ROW_MAJOR,
+                    fact,
+                    trans_char(trans),
+                    n as Int,
+                    nrhs as Int,
+                    dl.as_ptr() as *const $elem,
+                    d.as_ptr() as *const $elem,
+                    du.as_ptr() as *const $elem,
+                    dlf.as_mut_ptr() as *mut $elem,
+                    df.as_mut_ptr() as *mut $elem,
+                    duf.as_mut_ptr() as *mut $elem,
+                    du2.as_mut_ptr() as *mut $elem,
+                    ipiv.as_mut_ptr(),
+                    b.as_ptr() as *const $elem,
+                    ldb as Int,
+                    x.as_mut_ptr() as *mut $elem,
+                    ldx as Int,
+                    &mut rcond,
+                    ferr.as_mut_ptr(),
+                    berr.as_mut_ptr(),
+                )
+            };
+            // info == n + 1: solved, but singular to working precision
+            let ill_conditioned = info > 0 && info as usize == n + 1;
+            if !ill_conditioned {
+                map_info("lapack", info)?;
+            }
+            Ok(Conditioning {
+                rcond,
+                ill_conditioned,
+            })
+        }
+    };
+}
+gtsvx_impl!(f64, f64, f64, LAPACKE_dgtsvx, dgtsvx);
+gtsvx_impl!(f32, f32, f32, LAPACKE_sgtsvx, sgtsvx);
+gtsvx_impl!(
+    Complex64,
+    f64,
+    sys::__BindgenComplex<f64>,
+    LAPACKE_zgtsvx,
+    zgtsvx
+);
+gtsvx_impl!(
+    Complex32,
+    f32,
+    sys::__BindgenComplex<f32>,
+    LAPACKE_cgtsvx,
+    cgtsvx
+);
+
+macro_rules! getrf2_impl {
+    ($t:ty, $elem:ty, $sys:ident, $name:ident) => {
+        /// Recursive LU factorization with partial pivoting of the row-major `m x n` matrix `a` (same result layout as `getrf`).
+        pub fn $name(m: usize, n: usize, a: &mut [$t], lda: usize, ipiv: &mut [Int]) -> Result<()> {
+            check_matrix("getrf2: A", Layout::RowMajor, m, n, lda, a.len())?;
+            check_vec("getrf2: ipiv", ipiv.len(), m.min(n))?;
+            lapack_call!(
+                "lapack",
+                $sys,
+                ROW_MAJOR,
+                m as Int,
+                n as Int,
+                a.as_mut_ptr() as *mut $elem,
+                lda as Int,
+                ipiv.as_mut_ptr()
+            )
+        }
+    };
+}
+getrf2_impl!(f64, f64, LAPACKE_dgetrf2, dgetrf2);
+getrf2_impl!(f32, f32, LAPACKE_sgetrf2, sgetrf2);
+getrf2_impl!(
+    Complex64,
+    sys::__BindgenComplex<f64>,
+    LAPACKE_zgetrf2,
+    zgetrf2
+);
+getrf2_impl!(
+    Complex32,
+    sys::__BindgenComplex<f32>,
+    LAPACKE_cgetrf2,
+    cgetrf2
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;
