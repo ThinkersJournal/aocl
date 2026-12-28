@@ -9,7 +9,7 @@ Dual-licensed under MIT or Apache-2.0.
 ## What is declared, and what is not (AOCL-LibM 6.0)
 
 **Wrapped from the 218 functions that `aocl-math-sys` declares:** the scalar functions and the array-form functions (`amd_vrda_*`, `amd_vrsa_*`: a length plus
-pointers), exactly as the AOCL API Guide 6.0 states them.
+pointers), exactly as the AOCL API Guide 6.0 states them. The strided array forms (`amd_vrda_addi`, `amd_vrsa_addfi` and the other `sub`, `mul`, `div`, `fmax`, `fmin` variants) are declared but not wrapped yet.
 
 **Not declared, and why:**
 - **156 by-value SIMD functions** (`amd_vrs4_*`, `amd_vrd2_*`, `amd_vrd4_*`, `amd_vrs8_*`, `amd_vrd8_*`, `amd_vrs16_*`, ...) take `__m128`..`__m512d`

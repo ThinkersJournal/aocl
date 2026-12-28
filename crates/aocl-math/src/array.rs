@@ -178,3 +178,91 @@ binary! {
     /// Single-precision `fmax`.
     fmaxf: f32 => amd_vrsa_fmaxf;
 }
+
+/// `sin[i] = sin(src[i])` and `cos[i] = cos(src[i])` in one call.
+pub fn sincos(src: &[f64], sin: &mut [f64], cos: &mut [f64]) -> Result<()> {
+    let n = same("sincos", &[src.len(), sin.len(), cos.len()])?;
+    // SAFETY: all three slices are valid for `n` elements, and the two outputs cannot alias.
+    unsafe { sys::amd_vrda_sincos(n, src.as_ptr(), sin.as_mut_ptr(), cos.as_mut_ptr()) };
+    Ok(())
+}
+
+/// `dst[i] = src[i].powf(y)` for one exponent `y`.
+pub fn powx(src: &[f64], y: f64, dst: &mut [f64]) -> Result<()> {
+    let n = same("powx", &[src.len(), dst.len()])?;
+    // SAFETY: both slices are valid for `n` elements.
+    unsafe { sys::amd_vrda_powx(n, src.as_ptr(), y, dst.as_mut_ptr()) };
+    Ok(())
+}
+
+/// Linear fraction: `dst[i] = (scx * x[i] + shx) / (scy * y[i] + shy)`.
+#[allow(clippy::too_many_arguments)]
+pub fn linearfrac(
+    x: &[f64],
+    y: &[f64],
+    scx: f64,
+    shx: f64,
+    scy: f64,
+    shy: f64,
+    dst: &mut [f64],
+) -> Result<()> {
+    let n = same("linearfrac", &[x.len(), y.len(), dst.len()])?;
+    // SAFETY: all three slices are valid for `n` elements.
+    unsafe {
+        sys::amd_vrda_linearfrac(
+            n,
+            x.as_ptr(),
+            y.as_ptr(),
+            scx,
+            shx,
+            scy,
+            shy,
+            dst.as_mut_ptr(),
+        )
+    };
+    Ok(())
+}
+
+/// `sin[i] = sin(src[i])` and `cos[i] = cos(src[i])` in one call.
+pub fn sincosf(src: &[f32], sin: &mut [f32], cos: &mut [f32]) -> Result<()> {
+    let n = same("sincosf", &[src.len(), sin.len(), cos.len()])?;
+    // SAFETY: all three slices are valid for `n` elements, and the two outputs cannot alias.
+    unsafe { sys::amd_vrsa_sincosf(n, src.as_ptr(), sin.as_mut_ptr(), cos.as_mut_ptr()) };
+    Ok(())
+}
+
+/// `dst[i] = src[i].powf(y)` for one exponent `y`.
+pub fn powxf(src: &[f32], y: f32, dst: &mut [f32]) -> Result<()> {
+    let n = same("powxf", &[src.len(), dst.len()])?;
+    // SAFETY: both slices are valid for `n` elements.
+    unsafe { sys::amd_vrsa_powxf(n, src.as_ptr(), y, dst.as_mut_ptr()) };
+    Ok(())
+}
+
+/// Linear fraction: `dst[i] = (scx * x[i] + shx) / (scy * y[i] + shy)`.
+#[allow(clippy::too_many_arguments)]
+pub fn linearfracf(
+    x: &[f32],
+    y: &[f32],
+    scx: f32,
+    shx: f32,
+    scy: f32,
+    shy: f32,
+    dst: &mut [f32],
+) -> Result<()> {
+    let n = same("linearfracf", &[x.len(), y.len(), dst.len()])?;
+    // SAFETY: all three slices are valid for `n` elements.
+    unsafe {
+        sys::amd_vrsa_linearfracf(
+            n,
+            x.as_ptr(),
+            y.as_ptr(),
+            scx,
+            shx,
+            scy,
+            shy,
+            dst.as_mut_ptr(),
+        )
+    };
+    Ok(())
+}
