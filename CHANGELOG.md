@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (version: pm-assist to allocate)
+## 0.10.3 - 2026-12-28 (allocated by pm-assist; fix, not breaking)
 
 - **Changed:** `aocl-lapack` (`getrs`, `getri`, `gbtrs`, `sytrs`, `sytri`, `hetrs`, `hetri` and their typed forms) and `aocl-scalapack` (`pdgetrs`, `psgetrs`) now return `Error::InvalidArgument` for pivot values outside the valid range. Affected versions: `aocl-lapack` 0.5.3 to 0.9.2 and `aocl-scalapack` 0.4.0 to 0.9.2.
 
