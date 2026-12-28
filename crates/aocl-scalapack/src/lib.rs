@@ -357,6 +357,37 @@ fn check_ipiv(what: &str, len: usize, desc: &BlockCyclic) -> Result<()> {
     )
 }
 
+/// The pivot entries `pdgetrs` reads (local rows of global rows `ia..ia+n`) must name rows inside that block. Call after
+/// [`check_ipiv`].
+fn check_pivot_values(
+    what: &str,
+    ipiv: &[Int],
+    ia: Int,
+    n: usize,
+    desc: &BlockCyclic,
+) -> Result<()> {
+    let d = desc.as_raw();
+    let (mut nprow, mut npcol, mut myrow, mut mycol): (Int, Int, Int, Int) = (0, 0, -1, -1);
+    unsafe { sys::Cblacs_gridinfo(d[1], &mut nprow, &mut npcol, &mut myrow, &mut mycol) };
+    let rows = local_dims(desc).0;
+    if rows == 0 {
+        return Ok(());
+    }
+    let (mb, nprow) = (d[4] as i64, nprow as i64);
+    let offset = (myrow as i64 - d[6] as i64 + nprow) % nprow;
+    let (first, last) = (ia as i64, ia as i64 + n as i64 - 1);
+    for (i, &p) in ipiv[..rows].iter().enumerate() {
+        let li = i as i64;
+        let global = (li / mb * nprow + offset) * mb + li % mb + 1;
+        if global >= first && global <= last && ((p as i64) < first || (p as i64) > last) {
+            return Err(Error::InvalidArgument(format!(
+                "{what}[{i}] = {p} is not in {first}..={last}"
+            )));
+        }
+    }
+    Ok(())
+}
+
 /// `lwork` is the workspace size the library will use: it must fit in `work` (`-1` asks for the optimal size, written to `work[0]`).
 fn check_work(what: &str, len: usize, lwork: Int) -> Result<()> {
     if lwork < -1 {
@@ -545,6 +576,7 @@ pub fn pdgetrs(
     check_matrix("pdgetrs: A", a.len(), ia, ja, n, n, desca)?;
     check_matrix("pdgetrs: B", b.len(), ib, jb, n, nrhs, descb)?;
     check_ipiv("pdgetrs: ipiv", ipiv.len(), desca)?;
+    check_pivot_values("pdgetrs: ipiv", ipiv, ia, n, desca)?;
     let t = trans_char(trans);
     let n_i = n as Int;
     let nrhs_i = nrhs as Int;
@@ -935,6 +967,7 @@ pub fn psgetrs(
     check_matrix("psgetrs: A", a.len(), ia, ja, n, n, desca)?;
     check_matrix("psgetrs: B", b.len(), ib, jb, n, nrhs, descb)?;
     check_ipiv("psgetrs: ipiv", ipiv.len(), desca)?;
+    check_pivot_values("psgetrs: ipiv", ipiv, ia, n, desca)?;
     let n_i = n as Int;
     let nrhs_i = nrhs as Int;
     let t = trans_char(trans);

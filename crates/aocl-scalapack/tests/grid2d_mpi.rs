@@ -242,6 +242,22 @@ fn main() {
         let mut ipiv = vec![0 as Int; lay.local_dims(N, N).0 + NB];
         pdgetrf(N, N, &mut a, 1, 1, &da, &mut ipiv).expect("pdgetrf");
         pdgetrs(trans, N, NRHS, &a, 1, 1, &da, &ipiv, &mut b, 1, 1, &db).expect("pdgetrs");
+        let bad = vec![200_000_000; ipiv.len()];
+        let r = pdgetrs(
+            trans,
+            N,
+            NRHS,
+            &a,
+            1,
+            1,
+            &da,
+            &bad,
+            &mut b.clone(),
+            1,
+            1,
+            &db,
+        );
+        assert!(r.is_err(), "{tag}: pdgetrs accepted an out-of-range pivot");
         let (lr, lc) = lay.local_dims(N, NRHS);
         for lj in 0..lc {
             for li in 0..lr {

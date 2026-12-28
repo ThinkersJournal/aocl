@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.3 - 2026-12-28 (allocated by pm-assist; fix, not breaking)
+
+- **Changed:** `aocl-lapack` (`getrs`, `getri`, `gbtrs`, `sytrs`, `sytri`, `hetrs`, `hetri` and their typed forms) and `aocl-scalapack` (`pdgetrs`, `psgetrs`) now return `Error::InvalidArgument` for pivot values outside the valid range. Affected versions: `aocl-lapack` 0.5.3 to 0.9.2 and `aocl-scalapack` 0.4.0 to 0.9.2.
+
 ## 0.10.2 - 2026-12-28 (allocated by pm-assist; additive)
 
 - **Added:** `aocl-lapack`: safe wrappers (s, d, c, z) for `trevc`, `ggsvd3`, `gtsvx` and `getrf2`, with tests (ROADMAP row 8). Lockfile: thiserror 2.0.24.
