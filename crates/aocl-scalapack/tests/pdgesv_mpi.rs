@@ -177,6 +177,24 @@ fn main() {
             x.copy_from_slice(&rhs);
         }
         pdgetrs(trans, N, 1, &lu, 1, 1, &desca, &piv, &mut x, 1, 1, &descb).expect("pdgetrs");
+        for bad in [0, -1, 200_000_000] {
+            let piv = vec![bad; N + NB];
+            let r = pdgetrs(
+                trans,
+                N,
+                1,
+                &lu,
+                1,
+                1,
+                &desca,
+                &piv,
+                &mut x.clone(),
+                1,
+                1,
+                &descb,
+            );
+            assert!(r.is_err(), "rank {mypnum}: pdgetrs accepted pivot {bad}");
+        }
         if mycol == 0 {
             for i in 0..N {
                 assert!(

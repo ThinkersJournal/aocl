@@ -89,6 +89,36 @@ fn check_vec(what: &str, len: usize, need: usize) -> Result<()> {
     Ok(())
 }
 
+/// The first `n` entries of an LU pivot array must be row numbers of the matrix.
+fn check_lu_pivots(what: &str, ipiv: &[Int], n: usize) -> Result<()> {
+    check_vec(what, ipiv.len(), n)?;
+    for (i, &p) in ipiv[..n].iter().enumerate() {
+        if p < 1 || p as u64 > n as u64 {
+            return Err(Error::InvalidArgument(format!(
+                "{what}[{i}] = {p} is not in 1..={n}"
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// As [`check_lu_pivots`] for Bunch-Kaufman pivots: a 2x2 block is two equal negative entries next to each other.
+fn check_bk_pivots(what: &str, ipiv: &[Int], n: usize) -> Result<()> {
+    check_vec(what, ipiv.len(), n)?;
+    let mut i = 0;
+    while i < n {
+        let p = ipiv[i];
+        let paired = p < 0 && ipiv[..n].get(i + 1) == Some(&p);
+        if p == 0 || p.unsigned_abs() as u64 > n as u64 || (p < 0 && !paired) {
+            return Err(Error::InvalidArgument(format!(
+                "{what}[{i}] = {p} is not a Bunch-Kaufman pivot for order {n}"
+            )));
+        }
+        i += if paired { 2 } else { 1 };
+    }
+    Ok(())
+}
+
 fn check_matrix(
     name: &str,
     layout: Layout,
@@ -666,7 +696,7 @@ macro_rules! impl_real {
             ) -> Result<()> {
                 check_matrix("getrs: A", layout, n, n, lda, a.len())?;
                 check_matrix("getrs: B", layout, n, nrhs, ldb, b.len())?;
-                check_vec("getrs: ipiv", ipiv.len(), n)?;
+                check_lu_pivots("getrs: ipiv", ipiv, n)?;
                 check_matrix("getrs: A", layout, n, n, lda, a.len())?;
                 check_matrix("getrs: B", layout, n, nrhs, ldb, b.len())?;
                 let info = unsafe {
@@ -693,7 +723,7 @@ macro_rules! impl_real {
                 ipiv: &[Int],
             ) -> Result<()> {
                 check_matrix("getri: A", layout, n, n, lda, a.len())?;
-                check_vec("getri: ipiv", ipiv.len(), n)?;
+                check_lu_pivots("getri: ipiv", ipiv, n)?;
                 check_matrix("getri: A", layout, n, n, lda, a.len())?;
                 let info = unsafe {
                     sys::$getri(
@@ -875,7 +905,7 @@ macro_rules! impl_real {
             ) -> Result<()> {
                 check_matrix("sytrs: A", layout, n, n, lda, a.len())?;
                 check_matrix("sytrs: B", layout, n, nrhs, ldb, b.len())?;
-                check_vec("sytrs: ipiv", ipiv.len(), n)?;
+                check_bk_pivots("sytrs: ipiv", ipiv, n)?;
                 let info = unsafe {
                     sys::$sytrs(
                         layout_raw(layout),
@@ -980,7 +1010,7 @@ macro_rules! impl_real {
                     ((2 * kl + ku + 1), n)
                 };
                 check_matrix("gbtrs: AB", layout, br, bc, ldab, ab.len())?;
-                check_vec("gbtrs: ipiv", ipiv.len(), n)?;
+                check_lu_pivots("gbtrs: ipiv", ipiv, n)?;
                 check_matrix("gbtrs: B", layout, n, nrhs, ldb, b.len())?;
                 let info = unsafe {
                     sys::$gbtrs(
@@ -1566,7 +1596,7 @@ macro_rules! impl_complex {
             ) -> Result<()> {
                 check_matrix("getrs: A", layout, n, n, lda, a.len())?;
                 check_matrix("getrs: B", layout, n, nrhs, ldb, b.len())?;
-                check_vec("getrs: ipiv", ipiv.len(), n)?;
+                check_lu_pivots("getrs: ipiv", ipiv, n)?;
                 let info = unsafe {
                     sys::$getrs(
                         layout_raw(layout),
@@ -1591,7 +1621,7 @@ macro_rules! impl_complex {
                 ipiv: &[Int],
             ) -> Result<()> {
                 check_matrix("getri: A", layout, n, n, lda, a.len())?;
-                check_vec("getri: ipiv", ipiv.len(), n)?;
+                check_lu_pivots("getri: ipiv", ipiv, n)?;
                 let info = unsafe {
                     sys::$getri(
                         layout_raw(layout),
@@ -1764,7 +1794,7 @@ macro_rules! impl_complex {
             ) -> Result<()> {
                 check_matrix("sytrs: A", layout, n, n, lda, a.len())?;
                 check_matrix("sytrs: B", layout, n, nrhs, ldb, b.len())?;
-                check_vec("sytrs: ipiv", ipiv.len(), n)?;
+                check_bk_pivots("sytrs: ipiv", ipiv, n)?;
                 let info = unsafe {
                     sys::$sytrs(
                         layout_raw(layout),
@@ -1869,7 +1899,7 @@ macro_rules! impl_complex {
                     ((2 * kl + ku + 1), n)
                 };
                 check_matrix("gbtrs: AB", layout, br, bc, ldab, ab.len())?;
-                check_vec("gbtrs: ipiv", ipiv.len(), n)?;
+                check_lu_pivots("gbtrs: ipiv", ipiv, n)?;
                 check_matrix("gbtrs: B", layout, n, nrhs, ldb, b.len())?;
                 let info = unsafe {
                     sys::$gbtrs(
@@ -2266,7 +2296,7 @@ macro_rules! impl_complex {
             ) -> Result<()> {
                 check_matrix("hetrs: A", layout, n, n, lda, a.len())?;
                 check_matrix("hetrs: B", layout, n, nrhs, ldb, b.len())?;
-                check_vec("hetrs: ipiv", ipiv.len(), n)?;
+                check_bk_pivots("hetrs: ipiv", ipiv, n)?;
                 let info = unsafe {
                     sys::$hetrs(
                         layout_raw(layout),
@@ -4590,7 +4620,7 @@ pub fn dsytrs(
 ) -> Result<()> {
     check_matrix("sytrs: A", Layout::RowMajor, n, n, lda, a.len())?;
     check_matrix("sytrs: B", Layout::RowMajor, n, nrhs, ldb, b.len())?;
-    check_vec("sytrs: ipiv", ipiv.len(), n)?;
+    check_bk_pivots("sytrs: ipiv", ipiv, n)?;
     lapack_call!(
         "lapack",
         LAPACKE_dsytrs,
@@ -4618,7 +4648,7 @@ pub fn ssytrs(
 ) -> Result<()> {
     check_matrix("sytrs: A", Layout::RowMajor, n, n, lda, a.len())?;
     check_matrix("sytrs: B", Layout::RowMajor, n, nrhs, ldb, b.len())?;
-    check_vec("sytrs: ipiv", ipiv.len(), n)?;
+    check_bk_pivots("sytrs: ipiv", ipiv, n)?;
     lapack_call!(
         "lapack",
         LAPACKE_ssytrs,
@@ -4646,7 +4676,7 @@ pub fn zsytrs(
 ) -> Result<()> {
     check_matrix("sytrs: A", Layout::RowMajor, n, n, lda, a.len())?;
     check_matrix("sytrs: B", Layout::RowMajor, n, nrhs, ldb, b.len())?;
-    check_vec("sytrs: ipiv", ipiv.len(), n)?;
+    check_bk_pivots("sytrs: ipiv", ipiv, n)?;
     lapack_call!(
         "lapack",
         LAPACKE_zsytrs,
@@ -4674,7 +4704,7 @@ pub fn csytrs(
 ) -> Result<()> {
     check_matrix("sytrs: A", Layout::RowMajor, n, n, lda, a.len())?;
     check_matrix("sytrs: B", Layout::RowMajor, n, nrhs, ldb, b.len())?;
-    check_vec("sytrs: ipiv", ipiv.len(), n)?;
+    check_bk_pivots("sytrs: ipiv", ipiv, n)?;
     lapack_call!(
         "lapack",
         LAPACKE_csytrs,
@@ -4693,7 +4723,7 @@ pub fn csytrs(
 /// Inverse from [`dsytrf`].
 pub fn dsytri(uplo: Uplo, n: usize, a: &mut [f64], lda: usize, ipiv: &[Int]) -> Result<()> {
     check_matrix("sytri: A", Layout::RowMajor, n, n, lda, a.len())?;
-    check_vec("sytri: ipiv", ipiv.len(), n)?;
+    check_bk_pivots("sytri: ipiv", ipiv, n)?;
     lapack_call!(
         "lapack",
         LAPACKE_dsytri,
@@ -4708,7 +4738,7 @@ pub fn dsytri(uplo: Uplo, n: usize, a: &mut [f64], lda: usize, ipiv: &[Int]) -> 
 /// `f32` inverse from [`ssytrf`].
 pub fn ssytri(uplo: Uplo, n: usize, a: &mut [f32], lda: usize, ipiv: &[Int]) -> Result<()> {
     check_matrix("sytri: A", Layout::RowMajor, n, n, lda, a.len())?;
-    check_vec("sytri: ipiv", ipiv.len(), n)?;
+    check_bk_pivots("sytri: ipiv", ipiv, n)?;
     lapack_call!(
         "lapack",
         LAPACKE_ssytri,
@@ -4723,7 +4753,7 @@ pub fn ssytri(uplo: Uplo, n: usize, a: &mut [f32], lda: usize, ipiv: &[Int]) -> 
 /// `Complex64` inverse from [`zsytrf`].
 pub fn zsytri(uplo: Uplo, n: usize, a: &mut [Complex64], lda: usize, ipiv: &[Int]) -> Result<()> {
     check_matrix("sytri: A", Layout::RowMajor, n, n, lda, a.len())?;
-    check_vec("sytri: ipiv", ipiv.len(), n)?;
+    check_bk_pivots("sytri: ipiv", ipiv, n)?;
     lapack_call!(
         "lapack",
         LAPACKE_zsytri,
@@ -4738,7 +4768,7 @@ pub fn zsytri(uplo: Uplo, n: usize, a: &mut [Complex64], lda: usize, ipiv: &[Int
 /// `Complex32` inverse from [`csytrf`].
 pub fn csytri(uplo: Uplo, n: usize, a: &mut [Complex32], lda: usize, ipiv: &[Int]) -> Result<()> {
     check_matrix("sytri: A", Layout::RowMajor, n, n, lda, a.len())?;
-    check_vec("sytri: ipiv", ipiv.len(), n)?;
+    check_bk_pivots("sytri: ipiv", ipiv, n)?;
     lapack_call!(
         "lapack",
         LAPACKE_csytri,
@@ -4808,7 +4838,7 @@ pub fn zhetrs(
 ) -> Result<()> {
     check_matrix("hetrs: A", Layout::RowMajor, n, n, lda, a.len())?;
     check_matrix("hetrs: B", Layout::RowMajor, n, nrhs, ldb, b.len())?;
-    check_vec("hetrs: ipiv", ipiv.len(), n)?;
+    check_bk_pivots("hetrs: ipiv", ipiv, n)?;
     lapack_call!(
         "lapack",
         LAPACKE_zhetrs,
@@ -4836,7 +4866,7 @@ pub fn chetrs(
 ) -> Result<()> {
     check_matrix("hetrs: A", Layout::RowMajor, n, n, lda, a.len())?;
     check_matrix("hetrs: B", Layout::RowMajor, n, nrhs, ldb, b.len())?;
-    check_vec("hetrs: ipiv", ipiv.len(), n)?;
+    check_bk_pivots("hetrs: ipiv", ipiv, n)?;
     lapack_call!(
         "lapack",
         LAPACKE_chetrs,
@@ -4854,7 +4884,7 @@ pub fn chetrs(
 /// `Complex64` inverse from [`zhetrf`].
 pub fn zhetri(uplo: Uplo, n: usize, a: &mut [Complex64], lda: usize, ipiv: &[Int]) -> Result<()> {
     check_matrix("hetri: A", Layout::RowMajor, n, n, lda, a.len())?;
-    check_vec("hetri: ipiv", ipiv.len(), n)?;
+    check_bk_pivots("hetri: ipiv", ipiv, n)?;
     lapack_call!(
         "lapack",
         LAPACKE_zhetri,
@@ -4869,7 +4899,7 @@ pub fn zhetri(uplo: Uplo, n: usize, a: &mut [Complex64], lda: usize, ipiv: &[Int
 /// `Complex32` inverse from [`chetrf`].
 pub fn chetri(uplo: Uplo, n: usize, a: &mut [Complex32], lda: usize, ipiv: &[Int]) -> Result<()> {
     check_matrix("hetri: A", Layout::RowMajor, n, n, lda, a.len())?;
-    check_vec("hetri: ipiv", ipiv.len(), n)?;
+    check_bk_pivots("hetri: ipiv", ipiv, n)?;
     lapack_call!(
         "lapack",
         LAPACKE_chetri,
