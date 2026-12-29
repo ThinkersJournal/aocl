@@ -5,6 +5,7 @@
 //!   (default names) and `f32` (suffixed `_f32`).
 //! - One-shot 1-D real-to-complex (`r2c`) and complex-to-real (`c2r`)
 //!   transforms in both precisions.
+//! - One-shot 2-D / 3-D real transforms (`r2c_2d`, `c2r_3d_f32`, ...) in both precisions.
 //! - Reusable plan types: [`Plan`] (`f64`) and [`PlanF32`] (`f32`) that
 //!   cache plan creation and support FFTW's "new-array execute"
 //!   routines for repeated transforms over the same shape.
@@ -299,6 +300,141 @@ pub fn c2r_1d(n: usize, input: &mut [[f64; 2]], output: &mut [f64]) -> Result<()
     unsafe { sys::fftw_destroy_plan(plan) };
     Ok(())
 }
+
+// =========================================================================
+//   Real <-> complex one-shot (2-D / 3-D)
+// =========================================================================
+
+/// Real and half-spectrum element counts of an N-dimensional real transform: the last dimension is halved (`n/2 + 1`).
+fn real_sizes<C>(name: &str, dims: &[usize]) -> Result<(usize, usize)> {
+    let real = check_total::<C>(name, dims)?;
+    let mut half = dims.to_vec();
+    if let Some(last) = half.last_mut() {
+        *last = *last / 2 + 1;
+    }
+    Ok((real, check_total::<C>(name, &half)?))
+}
+
+macro_rules! real_nd {
+    ($(#[$m:meta])* $name:ident, $inverse:ident, $t:ty, $cplx:ident, $r2c:ident, $c2r:ident, $exec:ident, $destroy:ident,
+     ($($d:ident),+)) => {
+        $(#[$m])*
+        /// Forward real-to-complex transform, row-major. `output` holds the half spectrum: the last dimension has
+        /// `n/2 + 1` entries. A zero dimension does nothing.
+        pub fn $name($($d: usize,)+ input: &mut [$t], output: &mut [[$t; 2]]) -> Result<()> {
+            let dims = [$($d),+];
+            if dims.contains(&0) {
+                return Ok(());
+            }
+            let (real, half) = real_sizes::<[$t; 2]>(stringify!($name), &dims)?;
+            if input.len() < real || output.len() < half {
+                return Err(Error::InvalidArgument(format!(
+                    "{}: input {} < {real} or output {} < {half}",
+                    stringify!($name),
+                    input.len(),
+                    output.len()
+                )));
+            }
+            $(let $d = check_n(stringify!($name), $d)?;)+
+            let in_p = input.as_mut_ptr();
+            let out_p = output.as_mut_ptr() as *mut sys::$cplx;
+            let plan = {
+                let _g = PLANNER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+                // SAFETY: both arrays were checked against the sizes of these dimensions.
+                unsafe { sys::$r2c($($d,)+ in_p, out_p, sys::FFTW_ESTIMATE) }
+            };
+            if plan.is_null() {
+                return Err(Error::AllocationFailed("fft"));
+            }
+            unsafe { sys::$exec(plan) };
+            let _g = PLANNER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+            unsafe { sys::$destroy(plan) };
+            Ok(())
+        }
+
+        /// Backward complex-to-real transform of the half spectrum, unnormalised (divide by the number of real
+        /// elements to invert). `input` is **overwritten**. The dimensions are those of the real `output`.
+        pub fn $inverse($($d: usize,)+ input: &mut [[$t; 2]], output: &mut [$t]) -> Result<()> {
+            let dims = [$($d),+];
+            if dims.contains(&0) {
+                return Ok(());
+            }
+            let (real, half) = real_sizes::<[$t; 2]>(stringify!($inverse), &dims)?;
+            if input.len() < half || output.len() < real {
+                return Err(Error::InvalidArgument(format!(
+                    "{}: input {} < {half} or output {} < {real}",
+                    stringify!($inverse),
+                    input.len(),
+                    output.len()
+                )));
+            }
+            $(let $d = check_n(stringify!($inverse), $d)?;)+
+            let in_p = input.as_mut_ptr() as *mut sys::$cplx;
+            let out_p = output.as_mut_ptr();
+            let plan = {
+                let _g = PLANNER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+                // SAFETY: both arrays were checked against the sizes of these dimensions.
+                unsafe { sys::$c2r($($d,)+ in_p, out_p, sys::FFTW_ESTIMATE) }
+            };
+            if plan.is_null() {
+                return Err(Error::AllocationFailed("fft"));
+            }
+            unsafe { sys::$exec(plan) };
+            let _g = PLANNER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+            unsafe { sys::$destroy(plan) };
+            Ok(())
+        }
+    };
+}
+
+real_nd!(
+    /// 2-D, `n0 x n1`.
+    r2c_2d,
+    c2r_2d,
+    f64,
+    fftw_complex,
+    fftw_plan_dft_r2c_2d,
+    fftw_plan_dft_c2r_2d,
+    fftw_execute,
+    fftw_destroy_plan,
+    (n0, n1)
+);
+real_nd!(
+    /// 3-D, `n0 x n1 x n2`.
+    r2c_3d,
+    c2r_3d,
+    f64,
+    fftw_complex,
+    fftw_plan_dft_r2c_3d,
+    fftw_plan_dft_c2r_3d,
+    fftw_execute,
+    fftw_destroy_plan,
+    (n0, n1, n2)
+);
+real_nd!(
+    /// 2-D single precision, `n0 x n1`.
+    r2c_2d_f32,
+    c2r_2d_f32,
+    f32,
+    fftwf_complex,
+    fftwf_plan_dft_r2c_2d,
+    fftwf_plan_dft_c2r_2d,
+    fftwf_execute,
+    fftwf_destroy_plan,
+    (n0, n1)
+);
+real_nd!(
+    /// 3-D single precision, `n0 x n1 x n2`.
+    r2c_3d_f32,
+    c2r_3d_f32,
+    f32,
+    fftwf_complex,
+    fftwf_plan_dft_r2c_3d,
+    fftwf_plan_dft_c2r_3d,
+    fftwf_execute,
+    fftwf_destroy_plan,
+    (n0, n1, n2)
+);
 
 // =========================================================================
 //   Reusable Plan

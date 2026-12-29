@@ -161,3 +161,60 @@ fn third_batch_every_remaining_wrapper() {
         &std::array::from_fn::<f32, 4, _>(|i| xf[i].min(yf[i])),
     );
 }
+
+/// Distinct values per argument, so a swapped output or parameter shows.
+#[test]
+fn sincos_powx_linearfrac() {
+    // 11 elements: exercises both a vector body and a tail.
+    let x: [f64; 11] = std::array::from_fn(|i| 0.3 + 0.17 * i as f64);
+    let y: [f64; 11] = std::array::from_fn(|i| 1.1 + 0.05 * i as f64);
+    let (mut a, mut b) = ([0.0; 11], [0.0; 11]);
+    array::sincos(&x, &mut a, &mut b).unwrap();
+    for i in 0..11 {
+        assert!((a[i] - x[i].sin()).abs() < 1e-12 && (b[i] - x[i].cos()).abs() < 1e-12);
+    }
+    array::powx(&x, 2.5, &mut a).unwrap();
+    for i in 0..11 {
+        assert!((a[i] - x[i].powf(2.5)).abs() < 1e-12 * a[i].abs().max(1.0));
+    }
+    array::linearfrac(&x, &y, 2.0, 3.0, 5.0, 7.0, &mut a).unwrap();
+    for i in 0..11 {
+        let want = (2.0 * x[i] + 3.0) / (5.0 * y[i] + 7.0);
+        assert!((a[i] - want).abs() < 1e-12, "{} {want}", a[i]);
+    }
+
+    let xf = x.map(|v| v as f32);
+    let yf = y.map(|v| v as f32);
+    let (mut c, mut d) = ([0.0f32; 11], [0.0f32; 11]);
+    array::sincosf(&xf, &mut c, &mut d).unwrap();
+    for i in 0..11 {
+        assert!((c[i] - xf[i].sin()).abs() < 1e-5 && (d[i] - xf[i].cos()).abs() < 1e-5);
+    }
+    array::powxf(&xf, 2.5, &mut c).unwrap();
+    for i in 0..11 {
+        assert!((c[i] - xf[i].powf(2.5)).abs() < 1e-5 * c[i].abs().max(1.0));
+    }
+    array::linearfracf(&xf, &yf, 2.0, 3.0, 5.0, 7.0, &mut c).unwrap();
+    for i in 0..11 {
+        let want = (2.0 * xf[i] + 3.0) / (5.0 * yf[i] + 7.0);
+        assert!((c[i] - want).abs() < 1e-5, "{} {want}", c[i]);
+    }
+
+    assert!(array::sincos(&x, &mut a, &mut b[..10]).is_err());
+    assert!(array::powx(&x[..10], 2.0, &mut a).is_err());
+    assert!(array::linearfrac(&x, &y[..10], 1.0, 0.0, 1.0, 0.0, &mut a).is_err());
+}
+
+/// Scalar inverse and normal-distribution functions, checked against identities.
+#[test]
+fn scalar_erfc_and_inverses() {
+    for x in [-1.3f64, -0.2, 0.4, 1.7] {
+        assert!((aocl_math::erfc(x) - (1.0 - aocl_math::erf(x))).abs() < 1e-12);
+        assert!((aocl_math::erfcf(x as f32) - (1.0 - aocl_math::erff(x as f32))).abs() < 1e-5);
+        assert!((aocl_math::erfinv(aocl_math::erf(x)) - x).abs() < 1e-9);
+        assert!((aocl_math::erfcinv(aocl_math::erfc(x)) - x).abs() < 1e-9);
+        assert!((aocl_math::cdfnorminv(aocl_math::cdfnorm(x)) - x).abs() < 1e-9);
+    }
+    assert!((aocl_math::cdfnorm(0.0) - 0.5).abs() < 1e-15);
+    assert!((aocl_math::cdfnorm(1.0) - 0.841_344_746_068_542_9).abs() < 1e-12);
+}

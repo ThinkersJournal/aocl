@@ -584,6 +584,36 @@ pub fn erf(x: f64) -> f64 {
 pub fn erff(x: f32) -> f32 {
     unsafe { sys::amd_erff(x) }
 }
+/// Complementary error function `erfc(x) = 1 - erf(x)`.
+#[inline]
+pub fn erfc(x: f64) -> f64 {
+    unsafe { sys::amd_erfc(x) }
+}
+/// Single-precision `erfc`.
+#[inline]
+pub fn erfcf(x: f32) -> f32 {
+    unsafe { sys::amd_erfcf(x) }
+}
+/// Inverse of `erf`.
+#[inline]
+pub fn erfinv(x: f64) -> f64 {
+    unsafe { sys::amd_erfinv(x) }
+}
+/// Inverse of `erfc`.
+#[inline]
+pub fn erfcinv(x: f64) -> f64 {
+    unsafe { sys::amd_erfcinv(x) }
+}
+/// Cumulative distribution function of the standard normal distribution.
+#[inline]
+pub fn cdfnorm(x: f64) -> f64 {
+    unsafe { sys::amd_cdfnorm(x) }
+}
+/// Inverse of `cdfnorm`.
+#[inline]
+pub fn cdfnorminv(x: f64) -> f64 {
+    unsafe { sys::amd_cdfnorminv(x) }
+}
 
 // =========================================================================
 //   Tests

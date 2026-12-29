@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.4 - 2026-12-29 (allocated by pm-assist; additive)
+
+- **Added:** `aocl-math`: scalar `erfc`, `erfcf`, `erfinv`, `erfcinv`, `cdfnorm`, `cdfnorminv`, and slice wrappers `sincos`, `powx`, `linearfrac` (f64 and f32), with tests (ROADMAP row 8).
+- **Added:** `aocl-fft`: one-shot 2-D and 3-D real-to-complex and complex-to-real transforms (`r2c_2d`, `c2r_3d_f32`, ...), with tests (ROADMAP row 8).
+
 ## 0.10.3 - 2026-12-28 (allocated by pm-assist; fix, not breaking)
 
 - **Changed:** `aocl-lapack` (`getrs`, `getri`, `gbtrs`, `sytrs`, `sytri`, `hetrs`, `hetri` and their typed forms) and `aocl-scalapack` (`pdgetrs`, `psgetrs`) now return `Error::InvalidArgument` for pivot values outside the valid range. Affected versions: `aocl-lapack` 0.5.3 to 0.9.2 and `aocl-scalapack` 0.4.0 to 0.9.2.
