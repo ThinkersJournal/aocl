@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (version: pm-assist to allocate)
+## 0.10.4 - 2026-12-29 (allocated by pm-assist; additive)
 
 - **Added:** `aocl-math`: scalar `erfc`, `erfcf`, `erfinv`, `erfcinv`, `cdfnorm`, `cdfnorminv`, and slice wrappers `sincos`, `powx`, `linearfrac` (f64 and f32), with tests (ROADMAP row 8).
 - **Added:** `aocl-fft`: one-shot 2-D and 3-D real-to-complex and complex-to-real transforms (`r2c_2d`, `c2r_3d_f32`, ...), with tests (ROADMAP row 8).
